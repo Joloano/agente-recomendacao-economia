@@ -1,6 +1,6 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
 import { SessaoService, UsuarioSessao } from '../core/sessao.service';
@@ -37,6 +37,16 @@ describe('Shell', () => {
 
     expect(rotulosDoMenu(elemento)).toEqual(['Início', 'Minhas residências', 'Recomendações']);
     expect(elemento.querySelector('[data-testid="usuario"]')?.textContent).toContain('Ana');
+  });
+
+  it('Sair encerra a sessão e leva ao login', () => {
+    const { elemento } = renderizar(cliente);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    (elemento.querySelector('[data-testid="sair"]') as HTMLButtonElement).click();
+
+    expect(TestBed.inject(SessaoService).autenticado()).toBe(false);
+    expect(navegar).toHaveBeenCalledWith('/entrar');
   });
 
   it('admin vê também os itens de administração', () => {
