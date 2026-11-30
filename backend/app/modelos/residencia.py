@@ -20,7 +20,7 @@ class Residencia(ComId, ComDatas, Base):
             "meta_energia_kwh_dia >= 0 AND meta_agua_litros_dia >= 0", name="metas_nao_negativas"
         ),
         CheckConstraint(
-            "tarifa_energia_rs_kwh >= 0 AND tarifa_agua_rs_m3 >= 0", name="tarifas_nao_negativas"
+            "tarifa_energia_rs_kwh > 0 AND tarifa_agua_rs_m3 > 0", name="tarifas_positivas"
         ),
     )
 
