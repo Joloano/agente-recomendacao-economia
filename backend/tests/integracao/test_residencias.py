@@ -16,16 +16,14 @@ from sqlalchemy.orm import Session
 
 from app.agente import Recurso, Resposta
 from app.core.banco import obter_sessao
-from app.core.config import Ambiente, Configuracoes, obter_configuracoes
+from app.core.config import obter_configuracoes
 from app.core.erros import NaoEncontrado
-from app.core.seguranca import gerar_hash
 from app.esquemas.residencias import PreferenciaEntrada, ResidenciaAtualizacao
 from app.fabrica import criar_app
 from app.modelos import (
     Categoria,
     Equipamento,
     Feedback,
-    Papel,
     Preferencia,
     Recomendacao,
     Residencia,
@@ -33,79 +31,25 @@ from app.modelos import (
     Usuario,
 )
 from app.servicos.residencias import MENSAGEM_DONO_INVALIDO, ServicoResidencias
-from tests.integracao.test_modelos import _equipamento, _recomendacao, _residencia, _simulacao
+from tests.integracao.fabricas import (
+    CONFIG,
+    DADOS,
+    _auth,
+    _criar_usuario,
+    _equipamento,
+    _nova,
+    _recomendacao,
+    _residencia,
+    _simulacao,
+)
 
-CONFIG = Configuracoes(_env_file=None, ambiente=Ambiente.TESTE, jwt_segredo="t" * 48)
-SENHA = "uma senha bem longa"
 URL = "/api/v1/residencias"
-DADOS: dict[str, Any] = {
-    "nome": "Casa da praia",
-    "numero_moradores": 3,
-    "meta_energia_kwh_dia": "8.5",
-    "meta_agua_litros_dia": "450",
-    "tarifa_energia_rs_kwh": "0.9312",
-    "tarifa_agua_rs_m3": "7.2",
-}
 PESOS = {
     "peso_economia": "0.4",
     "peso_conforto": "0.3",
     "peso_flexibilidade": "0.2",
     "peso_baixo_esforco": "0.1",
 }
-
-
-@pytest.fixture
-def cliente(sessao: Session) -> Iterator[TestClient]:
-    app: FastAPI = criar_app(CONFIG)
-    app.dependency_overrides[obter_sessao] = lambda: sessao
-    app.dependency_overrides[obter_configuracoes] = lambda: CONFIG
-    with TestClient(app) as cliente:
-        yield cliente
-
-
-def _criar_usuario(sessao: Session, email: str, papel: Papel = Papel.CLIENTE) -> Usuario:
-    usuario = Usuario(nome="Pessoa", email=email, senha_hash=gerar_hash(SENHA), papel=papel)
-    sessao.add(usuario)
-    sessao.flush()
-    return usuario
-
-
-def _auth(cliente: TestClient, email: str) -> dict[str, str]:
-    resposta = cliente.post("/api/v1/auth/login", data={"username": email, "password": SENHA})
-    assert resposta.status_code == 200, resposta.text
-    return {"Authorization": f"Bearer {resposta.json()['access_token']}"}
-
-
-@pytest.fixture
-def ana(sessao: Session) -> Usuario:
-    return _criar_usuario(sessao, "ana@exemplo.com")
-
-
-@pytest.fixture
-def bia(sessao: Session) -> Usuario:
-    return _criar_usuario(sessao, "bia@exemplo.com")
-
-
-@pytest.fixture
-def h_ana(cliente: TestClient, ana: Usuario) -> dict[str, str]:
-    return _auth(cliente, ana.email)
-
-
-@pytest.fixture
-def h_bia(cliente: TestClient, bia: Usuario) -> dict[str, str]:
-    return _auth(cliente, bia.email)
-
-
-@pytest.fixture
-def h_admin(cliente: TestClient, sessao: Session) -> dict[str, str]:
-    return _auth(cliente, _criar_usuario(sessao, "chefe@exemplo.com", Papel.ADMIN).email)
-
-
-def _nova(cliente: TestClient, h: dict[str, str], **mudancas: Any) -> dict[str, Any]:
-    resposta = cliente.post(URL, json={**DADOS, **mudancas}, headers=h)
-    assert resposta.status_code == 201, resposta.text
-    corpo: dict[str, Any] = resposta.json()
-    return corpo
 
 
 # ---------- CRUD do cliente ----------

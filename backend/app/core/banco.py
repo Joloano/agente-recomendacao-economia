@@ -39,3 +39,10 @@ def obter_fabrica_sessao() -> FabricaSessao:
     """Dependência para tarefas em segundo plano, que precisam de uma sessão própria
     (a da requisição já foi fechada quando elas rodam)."""
     return fabrica_sessao()
+
+
+def nome_constraint(erro: Exception) -> str | None:
+    """Nome da constraint violada num IntegrityError do psycopg (ou None)."""
+    diagnostico = getattr(getattr(erro, "orig", None), "diag", None)
+    nome = getattr(diagnostico, "constraint_name", None)
+    return nome if isinstance(nome, str) else None
