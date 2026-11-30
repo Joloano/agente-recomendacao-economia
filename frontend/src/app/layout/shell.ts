@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 
 import { SessaoService } from '../core/sessao.service';
@@ -30,6 +30,7 @@ import { ITENS_NAVEGACAO } from './navegacao';
 })
 export class Shell {
   private readonly sessao = inject(SessaoService);
+  private readonly router = inject(Router);
   private readonly conteudo = viewChild.required<ElementRef<HTMLElement>>('conteudo');
 
   readonly usuario = this.sessao.usuario;
@@ -43,6 +44,11 @@ export class Shell {
   readonly itens = computed(() =>
     ITENS_NAVEGACAO.filter((item) => !item.soAdmin || this.sessao.ehAdmin()),
   );
+
+  sair(): void {
+    this.sessao.encerrar();
+    void this.router.navigateByUrl('/entrar');
+  }
 
   /** Leva o foco ao conteúdo sem mudar a URL (um href="#..." recarregaria a SPA por causa do <base>). */
   pularParaConteudo(): void {

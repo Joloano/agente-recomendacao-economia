@@ -1,4 +1,10 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpContextToken,
+  HttpErrorResponse,
+  HttpParams,
+} from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, throwError } from 'rxjs';
 
@@ -57,6 +63,17 @@ function ehProblema(corpo: unknown): corpo is Problema {
 
 type Parametros = Record<string, string | number | boolean>;
 
+/** Quando verdadeiro, o interceptor não encerra a sessão por causa de um 401 desta requisição. */
+export const MANTER_SESSAO_EM_401 = new HttpContextToken<boolean>(() => false);
+
+export interface OpcoesRequisicao {
+  manter401?: boolean;
+}
+
+function contexto(opcoes?: OpcoesRequisicao): { context: HttpContext } {
+  return { context: new HttpContext().set(MANTER_SESSAO_EM_401, !!opcoes?.manter401) };
+}
+
 /**
  * Único ponto de acesso HTTP à API: monta a URL base e converte erros em `ErroApi`.
  * Os serviços de cada funcionalidade usam esta classe em vez do HttpClient direto.
@@ -66,17 +83,22 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.urlApi;
 
-  get<T>(caminho: string, parametros?: Parametros): Observable<T> {
+  get<T>(caminho: string, parametros?: Parametros, opcoes?: OpcoesRequisicao): Observable<T> {
     const params = new HttpParams({ fromObject: parametros ?? {} });
-    return this.tratar(this.http.get<T>(this.url(caminho), { params }));
+    return this.tratar(this.http.get<T>(this.url(caminho), { params, ...contexto(opcoes) }));
   }
 
-  post<T>(caminho: string, corpo: unknown): Observable<T> {
-    return this.tratar(this.http.post<T>(this.url(caminho), corpo));
+  /** `opcoes.manter401`: um 401 aqui é resposta do formulário (ex.: senha atual errada), não sessão expirada. */
+  post<T>(caminho: string, corpo: unknown, opcoes?: OpcoesRequisicao): Observable<T> {
+    return this.tratar(this.http.post<T>(this.url(caminho), corpo, contexto(opcoes)));
   }
 
   put<T>(caminho: string, corpo: unknown): Observable<T> {
     return this.tratar(this.http.put<T>(this.url(caminho), corpo));
+  }
+
+  patch<T>(caminho: string, corpo: unknown, opcoes?: OpcoesRequisicao): Observable<T> {
+    return this.tratar(this.http.patch<T>(this.url(caminho), corpo, contexto(opcoes)));
   }
 
   delete<T>(caminho: string): Observable<T> {

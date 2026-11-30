@@ -1,12 +1,15 @@
 import { Routes } from '@angular/router';
 
+import { adminGuard, apenasVisitanteGuard, autenticadoGuard } from './core/guards';
 import { Shell } from './layout/shell';
 
 export const routes: Routes = [
-  // Páginas abertas (sem login), abertas pelos links enviados por e-mail. Cada uma tem o
-  // próprio caminho com o layout público; um grupo sem caminho capturaria também a raiz "/".
+  // Páginas abertas (sem login): entrar, cadastro e as abertas pelos links enviados por e-mail.
+  // Cada uma tem o próprio caminho com o layout público; um grupo sem caminho capturaria a raiz.
   ...(
     [
+      ['entrar', 'Entrar', () => import('./paginas/conta/entrar').then((m) => m.Entrar)],
+      ['cadastro', 'Criar conta', () => import('./paginas/conta/cadastro').then((m) => m.Cadastro)],
       [
         'verificar-email',
         'Confirmar e-mail',
@@ -25,6 +28,8 @@ export const routes: Routes = [
     ] as const
   ).map(([path, titulo, loadComponent]) => ({
     path,
+    // Quem já entrou não precisa ver login nem cadastro.
+    canActivate: ['entrar', 'cadastro'].includes(path) ? [apenasVisitanteGuard] : [],
     // Sob demanda: o layout público (e o MatCard) fica fora do bundle inicial.
     loadComponent: () => import('./layout/publico').then((m) => m.Publico),
     children: [{ path: '', title: `${titulo} · Agente de Economia`, loadComponent }],
@@ -32,6 +37,7 @@ export const routes: Routes = [
   {
     path: '',
     component: Shell,
+    canActivate: [autenticadoGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
       {
@@ -39,8 +45,12 @@ export const routes: Routes = [
         title: 'Início · Agente de Economia',
         loadComponent: () => import('./paginas/inicio').then((m) => m.Inicio),
       },
+      {
+        path: 'perfil',
+        title: 'Meu perfil · Agente de Economia',
+        loadComponent: () => import('./paginas/perfil').then((m) => m.Perfil),
+      },
       // Seções do menu ainda não construídas: página provisória em vez de 404.
-      // As rotas de admin ganham guard na #36.
       ...[
         ['residencias', 'Minhas residências'],
         ['recomendacoes', 'Recomendações'],
@@ -50,6 +60,7 @@ export const routes: Routes = [
         path,
         title: `${secao} · Agente de Economia`,
         data: { secao },
+        canActivate: path.startsWith('admin/') ? [adminGuard] : [],
         loadComponent: () => import('./paginas/em-breve').then((m) => m.EmBreve),
       })),
       {

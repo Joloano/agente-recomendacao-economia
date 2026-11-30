@@ -1,0 +1,143 @@
+<h1>Meu perfil</h1>
+
+@if (aConfirmar(); as email) {
+  <mat-card appearance="outlined" class="secao aviso">
+    <p class="linha">
+      <mat-icon aria-hidden="true">mark_email_unread</mat-icon>
+      <span>
+        Falta confirmar o e-mail <strong data-testid="a-confirmar">{{ email }}</strong>. Abra o link
+        que enviamos para ele.
+      </span>
+    </p>
+    <div aria-live="polite">
+      @if (retornoReenvio(); as r) {
+        <p [class]="r.tipo" [attr.role]="r.tipo === 'erro' ? 'alert' : null">{{ r.texto }}</p>
+      }
+    </div>
+    <button mat-stroked-button type="button" (click)="reenviar()" [disabled]="reenviando()">
+      {{ reenviando() ? 'Enviando...' : 'Reenviar confirmação' }}
+    </button>
+  </mat-card>
+}
+
+<mat-card appearance="outlined" class="secao">
+  <h2>Seus dados</h2>
+  <form [formGroup]="dados" #formDados="ngForm" (ngSubmit)="salvarDados(formDados)" novalidate>
+    <mat-form-field appearance="outline" class="campo">
+      <mat-label>Nome</mat-label>
+      <input matInput autocomplete="name" formControlName="nome" required />
+      @if (dados.controls.nome.hasError('required')) {
+        <mat-error>Informe seu nome.</mat-error>
+      } @else if (dados.controls.nome.hasError('minlength')) {
+        <mat-error>O nome precisa ter pelo menos 2 letras.</mat-error>
+      } @else if (dados.controls.nome.hasError('maxlength')) {
+        <mat-error>O nome pode ter no máximo 120 caracteres.</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="campo">
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" autocomplete="email" formControlName="email" required />
+      <mat-hint>Ao trocar, enviamos um link de confirmação para o novo e-mail.</mat-hint>
+      @if (dados.controls.email.hasError('required')) {
+        <mat-error>Informe o e-mail.</mat-error>
+      } @else if (dados.controls.email.hasError('email')) {
+        <mat-error>Digite um e-mail válido, como nome&#64;exemplo.com.</mat-error>
+      }
+    </mat-form-field>
+    @if (emailMudou()) {
+      <mat-form-field appearance="outline" class="campo">
+        <mat-label>Senha atual</mat-label>
+        <input
+          matInput
+          type="password"
+          autocomplete="current-password"
+          formControlName="senhaAtual"
+          required
+        />
+        <mat-hint>Por segurança, confirme sua senha para trocar o e-mail.</mat-hint>
+        @if (dados.controls.senhaAtual.hasError('required')) {
+          <mat-error>Informe a senha atual para trocar o e-mail.</mat-error>
+        }
+      </mat-form-field>
+    }
+    <div aria-live="polite">
+      @if (retornoDados(); as r) {
+        <p [class]="r.tipo" [attr.role]="r.tipo === 'erro' ? 'alert' : null">{{ r.texto }}</p>
+      }
+    </div>
+    <button mat-flat-button type="submit" [disabled]="salvandoDados()">
+      {{ salvandoDados() ? 'Salvando...' : 'Salvar dados' }}
+    </button>
+  </form>
+</mat-card>
+
+<mat-card appearance="outlined" class="secao">
+  <h2>Trocar senha</h2>
+  <form [formGroup]="senha" #formSenha="ngForm" (ngSubmit)="trocarSenha(formSenha)" novalidate>
+    <mat-form-field appearance="outline" class="campo">
+      <mat-label>Senha atual</mat-label>
+      <input
+        matInput
+        [type]="visivel() ? 'text' : 'password'"
+        autocomplete="current-password"
+        formControlName="atual"
+        required
+      />
+      @if (senha.controls.atual.hasError('required')) {
+        <mat-error>Informe a senha atual.</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="campo">
+      <mat-label>Nova senha</mat-label>
+      <input
+        matInput
+        [type]="visivel() ? 'text' : 'password'"
+        autocomplete="new-password"
+        formControlName="nova"
+        required
+      />
+      <button
+        mat-icon-button
+        matSuffix
+        type="button"
+        (click)="visivel.set(!visivel())"
+        aria-label="Mostrar senhas"
+        [attr.aria-pressed]="visivel()"
+      >
+        <mat-icon>{{ visivel() ? 'visibility_off' : 'visibility' }}</mat-icon>
+      </button>
+      <mat-hint>Use pelo menos {{ senhaMinima }} caracteres; uma frase é ótima.</mat-hint>
+      @if (senha.controls.nova.hasError('required')) {
+        <mat-error>Crie uma nova senha.</mat-error>
+      } @else if (senha.controls.nova.hasError('minlength')) {
+        <mat-error>A senha precisa ter pelo menos {{ senhaMinima }} caracteres.</mat-error>
+      } @else if (senha.controls.nova.hasError('maxlength')) {
+        <mat-error>A senha pode ter no máximo {{ senhaMaxima }} caracteres.</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="campo">
+      <mat-label>Repita a nova senha</mat-label>
+      <input
+        matInput
+        [type]="visivel() ? 'text' : 'password'"
+        autocomplete="new-password"
+        formControlName="confirmacao"
+        [errorStateMatcher]="confirmacaoMatcher"
+        required
+      />
+      @if (senha.controls.confirmacao.hasError('required')) {
+        <mat-error>Repita a nova senha.</mat-error>
+      } @else if (senha.hasError('diferentes')) {
+        <mat-error>As senhas não são iguais.</mat-error>
+      }
+    </mat-form-field>
+    <div aria-live="polite">
+      @if (retornoSenha(); as r) {
+        <p [class]="r.tipo" [attr.role]="r.tipo === 'erro' ? 'alert' : null">{{ r.texto }}</p>
+      }
+    </div>
+    <button mat-flat-button type="submit" [disabled]="salvandoSenha()">
+      {{ salvandoSenha() ? 'Salvando...' : 'Trocar senha' }}
+    </button>
+  </form>
+</mat-card>

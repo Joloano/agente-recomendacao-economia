@@ -21,7 +21,22 @@
   </a>
   <span class="espaco"></span>
   @if (usuario(); as u) {
-    <span class="usuario" data-testid="usuario">{{ u.nome }}</span>
+    <a
+      mat-button
+      class="usuario"
+      routerLink="/perfil"
+      data-testid="usuario"
+      [attr.aria-label]="'Meu perfil: ' + u.nome"
+    >
+      <mat-icon aria-hidden="true">account_circle</mat-icon>
+      @if (!celular()) {
+        {{ u.nome }}
+      }
+    </a>
+    <button mat-button type="button" (click)="sair()" data-testid="sair">
+      <mat-icon aria-hidden="true">logout</mat-icon>
+      Sair
+    </button>
   }
 </mat-toolbar>
 

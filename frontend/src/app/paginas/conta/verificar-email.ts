@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 
 import { ErroApi } from '../../core/api.service';
 import { ContaService } from '../../core/conta.service';
+import { SessaoService } from '../../core/sessao.service';
 import { lerTokenDaUrl } from './token-da-url';
 
 type Estado = 'confirmando' | 'confirmado' | 'link-invalido' | 'em-uso' | 'falha-temporaria';
@@ -28,16 +29,19 @@ type Estado = 'confirmando' | 'confirmado' | 'link-invalido' | 'em-uso' | 'falha
             <mat-icon aria-hidden="true">check_circle</mat-icon>
             Pronto! Seu e-mail foi confirmado.
           </p>
-          <a mat-flat-button routerLink="/inicio">Ir para o início</a>
+          @if (autenticado()) {
+            <a mat-flat-button routerLink="/perfil">Ver meu perfil</a>
+          } @else {
+            <a mat-flat-button routerLink="/entrar">Entrar</a>
+          }
         }
         @case ('link-invalido') {
           <p class="linha erro">
             <mat-icon aria-hidden="true">error</mat-icon>
             {{ mensagem() }}
           </p>
-          <!-- O reenvio exige login; o link direto para ele chega com a tela de login (#36). -->
           <p>Entre na sua conta e peça um novo link de confirmação no seu perfil.</p>
-          <a mat-stroked-button routerLink="/inicio">Voltar para o início</a>
+          <a mat-stroked-button routerLink="/entrar" [queryParams]="paraPerfil">Entrar</a>
         }
         @case ('em-uso') {
           <p class="linha erro">
@@ -45,7 +49,7 @@ type Estado = 'confirmando' | 'confirmado' | 'link-invalido' | 'em-uso' | 'falha
             {{ mensagem() }}
           </p>
           <p>Entre na sua conta e escolha outro e-mail no seu perfil.</p>
-          <a mat-stroked-button routerLink="/inicio">Voltar para o início</a>
+          <a mat-stroked-button routerLink="/entrar" [queryParams]="paraPerfil">Entrar</a>
         }
         @case ('falha-temporaria') {
           <p class="linha erro">
@@ -62,7 +66,12 @@ type Estado = 'confirmando' | 'confirmado' | 'link-invalido' | 'em-uso' | 'falha
 })
 export class VerificarEmail implements OnInit {
   private readonly conta = inject(ContaService);
+  private readonly sessao = inject(SessaoService);
   private readonly token = lerTokenDaUrl();
+
+  readonly autenticado = this.sessao.autenticado;
+  /** Depois de entrar, o perfil é onde se pede outro link ou se troca o e-mail. */
+  readonly paraPerfil = { returnUrl: '/perfil' };
 
   readonly estado = signal<Estado>('confirmando');
   readonly mensagem = signal('');
@@ -81,7 +90,14 @@ export class VerificarEmail implements OnInit {
     }
     this.estado.set('confirmando');
     this.conta.confirmarEmail(this.token).subscribe({
-      next: () => this.estado.set('confirmado'),
+      next: (usuario) => {
+        // Quem está logado vê o e-mail novo na hora (sem pendência) no perfil e na barra.
+        const atual = this.sessao.usuario();
+        if (atual && atual.id === usuario.id) {
+          this.sessao.iniciar(usuario);
+        }
+        this.estado.set('confirmado');
+      },
       error: (erro: ErroApi) => {
         if (erro.status === 0 || erro.status >= 500) {
           this.falhar('falha-temporaria', erro.message);
