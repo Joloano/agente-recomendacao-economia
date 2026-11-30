@@ -1,7 +1,8 @@
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import CheckConstraint, Engine, inspect
+from sqlalchemy import CheckConstraint, Engine, inspect, text
 
 from app.modelos import Base
 from tests.integracao.conftest import configuracao_alembic
@@ -52,6 +53,31 @@ def test_checks_dos_modelos_existem_no_banco(engine: Engine) -> None:
         }
         no_banco = {c["name"] for c in inspetor.get_check_constraints(tabela.name)}
         assert esperados <= no_banco, f"{tabela.name}: CHECKs faltando {esperados - no_banco}"
+
+
+def test_migracao_de_tarifas_para_com_mensagem_se_houver_tarifa_zero(
+    engine: Engine, url_banco: str
+) -> None:
+    config = configuracao_alembic(url_banco)
+    try:
+        command.downgrade(config, "7d3a1b6e9c42")
+        with engine.begin() as conexao:
+            conexao.execute(
+                text(
+                    "INSERT INTO usuario (id, nome, email, senha_hash) "
+                    "VALUES ('00000000-0000-0000-0000-0000000000aa', 'X', 'x@x.com', 'h');"
+                    "INSERT INTO residencia (id, usuario_id, nome, numero_moradores, "
+                    "meta_energia_kwh_dia, meta_agua_litros_dia, tarifa_energia_rs_kwh, "
+                    "tarifa_agua_rs_m3) VALUES ('00000000-0000-0000-0000-0000000000bb', "
+                    "'00000000-0000-0000-0000-0000000000aa', 'Casa', 1, 1, 1, 0, 1)"
+                )
+            )
+        with pytest.raises(RuntimeError, match="1 residência"):
+            command.upgrade(config, "head")
+    finally:
+        with engine.begin() as conexao:
+            conexao.execute(text("DELETE FROM usuario WHERE email = 'x@x.com'"))
+        command.upgrade(config, "head")
 
 
 def test_downgrade_desfaz_tudo_e_upgrade_refaz(engine: Engine, url_banco: str) -> None:
