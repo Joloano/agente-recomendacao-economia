@@ -28,7 +28,14 @@ import { destinoSeguro } from '../../core/guards';
     <form [formGroup]="formulario" (ngSubmit)="entrar()" novalidate>
       <mat-form-field appearance="outline" class="campo">
         <mat-label>E-mail</mat-label>
-        <input matInput type="email" autocomplete="username" formControlName="email" required />
+        <input
+          matInput
+          type="email"
+          autocomplete="username"
+          formControlName="email"
+          aria-describedby="erro-entrar"
+          required
+        />
         @if (formulario.controls.email.hasError('required')) {
           <mat-error>Informe o e-mail.</mat-error>
         } @else if (formulario.controls.email.hasError('email')) {
@@ -42,6 +49,7 @@ import { destinoSeguro } from '../../core/guards';
           [type]="visivel() ? 'text' : 'password'"
           autocomplete="current-password"
           formControlName="senha"
+          aria-describedby="erro-entrar"
           required
         />
         <button
@@ -61,7 +69,7 @@ import { destinoSeguro } from '../../core/guards';
       <a class="link" routerLink="/esqueci-senha">Esqueci a senha</a>
       <div aria-live="polite">
         @if (erro()) {
-          <p class="erro" role="alert">{{ erro() }}</p>
+          <p class="erro" id="erro-entrar">{{ erro() }}</p>
         }
       </div>
       <button mat-flat-button type="submit" [disabled]="enviando()">

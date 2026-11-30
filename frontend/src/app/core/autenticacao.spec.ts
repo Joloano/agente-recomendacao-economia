@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { autenticacaoInterceptor } from './autenticacao.interceptor';
 import { AutenticacaoService } from './autenticacao.service';
-import { adminGuard, autenticadoGuard, destinoSeguro } from './guards';
+import { adminGuard, apenasVisitanteGuard, autenticadoGuard, destinoSeguro } from './guards';
 import { PerfilService } from './perfil.service';
 import { SessaoService, Token, UsuarioSessao } from './sessao.service';
 
@@ -48,8 +48,12 @@ describe('SessaoService', () => {
     expect(sessionStorage.getItem('agente.sessao')).toBeNull();
   });
 
-  it('encerra a sessão sozinha quando o token expira', () => {
+  it('ao expirar, encerra a sessão e volta ao login lembrando a página', () => {
     vi.useFakeTimers();
+    configurar();
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/perfil');
+    const navegar = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const sessao = TestBed.inject(SessaoService);
     sessao.guardarToken(token('jwt', 1));
     sessao.iniciar(ANA);
@@ -58,6 +62,9 @@ describe('SessaoService', () => {
 
     expect(sessao.autenticado()).toBe(false);
     expect(sessao.token()).toBeNull();
+    expect(router.serializeUrl(navegar.mock.calls[0][0] as UrlTree)).toBe(
+      '/entrar?returnUrl=%2Fperfil',
+    );
   });
 
   it('funciona mesmo com o armazenamento bloqueado', () => {
@@ -132,6 +139,28 @@ describe('AutenticacaoService', () => {
     expect(TestBed.inject(SessaoService).token()).toBeNull();
   });
 
+  it('falha de rede na restauração mantém o token', async () => {
+    sessionStorage.setItem('agente.sessao', JSON.stringify(token()));
+    const http = configurar();
+    const restaurando = TestBed.inject(AutenticacaoService).restaurar();
+
+    http.expectOne('/api/v1/auth/eu').error(new ProgressEvent('error'), { status: 0 });
+    await restaurando;
+
+    expect(TestBed.inject(SessaoService).token()).toBe('jwt-1');
+  });
+
+  it('erro 5xx na restauração mantém o token', async () => {
+    sessionStorage.setItem('agente.sessao', JSON.stringify(token()));
+    const http = configurar();
+    const restaurando = TestBed.inject(AutenticacaoService).restaurar();
+
+    http.expectOne('/api/v1/auth/eu').flush(null, { status: 503, statusText: 'Unavailable' });
+    await restaurando;
+
+    expect(TestBed.inject(SessaoService).token()).toBe('jwt-1');
+  });
+
   it('sem token guardado, não chama a API', async () => {
     const http = configurar();
 
@@ -190,6 +219,69 @@ describe('autenticacaoInterceptor', () => {
   });
 });
 
+describe('autenticacaoInterceptor: casos de 401', () => {
+  function logado() {
+    const http = configurar();
+    const sessao = TestBed.inject(SessaoService);
+    sessao.guardarToken(token());
+    sessao.iniciar(ANA);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    return { http, sessao, navegar };
+  }
+  const recusado = { 'WWW-Authenticate': 'Bearer error="invalid_token"' };
+
+  it('várias respostas 401 ao mesmo tempo navegam uma vez só', () => {
+    const { http, navegar } = logado();
+    const api = TestBed.inject(ApiService);
+    api.get('a').subscribe({ error: () => undefined });
+    api.get('b').subscribe({ error: () => undefined });
+
+    http.expectOne('/api/v1/a').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/v1/b').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(navegar).toHaveBeenCalledTimes(1);
+  });
+
+  it('PATCH do perfil sem senha: 401 é sessão expirada', () => {
+    const { http, sessao } = logado();
+
+    TestBed.inject(PerfilService)
+      .atualizar({ nome: 'Ana' })
+      .subscribe({ error: () => undefined });
+    http.expectOne('/api/v1/usuarios/eu').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(sessao.autenticado()).toBe(false);
+  });
+
+  it('PATCH do perfil com senha errada mantém a sessão', () => {
+    const { http, sessao } = logado();
+
+    TestBed.inject(PerfilService)
+      .atualizar({ email: 'nova@exemplo.com', senha_atual: 'errada' })
+      .subscribe({ error: () => undefined });
+    http.expectOne('/api/v1/usuarios/eu').flush(null, {
+      status: 401,
+      statusText: 'Unauthorized',
+      headers: { 'WWW-Authenticate': 'Bearer' },
+    });
+
+    expect(sessao.autenticado()).toBe(true);
+  });
+
+  it('token revogado durante a troca de senha encerra a sessão', () => {
+    const { http, sessao } = logado();
+
+    TestBed.inject(PerfilService)
+      .trocarSenha('atual', 'uma senha bem longa')
+      .subscribe({ error: () => undefined });
+    http
+      .expectOne('/api/v1/usuarios/eu/senha')
+      .flush(null, { status: 401, statusText: 'Unauthorized', headers: recusado });
+
+    expect(sessao.autenticado()).toBe(false);
+  });
+});
+
 describe('PerfilService', () => {
   it('troca de senha substitui o token da sessão', () => {
     const http = configurar();
@@ -232,6 +324,15 @@ describe('guards', () => {
 
     sessao.iniciar({ ...ANA, papel: 'admin' });
     expect(executar(adminGuard, '/admin/usuarios')).toBe(true);
+  });
+
+  it('apenasVisitante: quem já entrou vai ao início', () => {
+    configurar();
+    expect(executar(apenasVisitanteGuard, '/entrar')).toBe(true);
+
+    TestBed.inject(SessaoService).iniciar(ANA);
+    const resultado = executar(apenasVisitanteGuard, '/entrar') as UrlTree;
+    expect(TestBed.inject(Router).serializeUrl(resultado)).toBe('/inicio');
   });
 
   it('admin: sem sessão, vai ao login', () => {

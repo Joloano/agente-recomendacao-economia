@@ -1,15 +1,10 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, UrlTree } from '@angular/router';
+import { CanActivateFn, Router } from '@angular/router';
 
 import { SessaoService } from './sessao.service';
+import { urlDeEntrar } from './url-de-entrar';
 
-/** `/entrar?returnUrl=...`, sem repetir o destino padrão (início) nem o próprio login. */
-export function urlDeEntrar(router: Router, destino: string): UrlTree {
-  const ignorar = ['', '/', '/inicio'].includes(destino) || destino.startsWith('/entrar');
-  return router.createUrlTree(['/entrar'], {
-    queryParams: ignorar ? {} : { returnUrl: destino },
-  });
-}
+export { urlDeEntrar };
 
 /** Aceita só caminhos internos: `returnUrl=//site.com` não vira redirecionamento aberto. */
 export function destinoSeguro(returnUrl: string | null | undefined): string {
@@ -23,6 +18,10 @@ export function destinoSeguro(returnUrl: string | null | undefined): string {
 
 export const autenticadoGuard: CanActivateFn = (_rota, estado) =>
   inject(SessaoService).autenticado() || urlDeEntrar(inject(Router), estado.url);
+
+/** Login e cadastro: quem já entrou vai direto ao início. */
+export const apenasVisitanteGuard: CanActivateFn = () =>
+  !inject(SessaoService).autenticado() || inject(Router).createUrlTree(['/inicio']);
 
 /** Áreas de admin: quem não entrou vai ao login; cliente volta ao início. */
 export const adminGuard: CanActivateFn = (_rota, estado) => {

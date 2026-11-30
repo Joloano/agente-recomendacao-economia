@@ -79,6 +79,10 @@ describe('Entrar', () => {
 
     expect(texto(fixture)).toContain('E-mail ou senha incorretos.');
     expect(fixture.componentInstance.enviando()).toBe(false);
+    const elemento = fixture.nativeElement as HTMLElement;
+    const senha = elemento.querySelector('input[formcontrolname="senha"]') as HTMLInputElement;
+    expect(senha.getAttribute('aria-describedby')).toContain('erro-entrar');
+    expect(elemento.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('tem o link "Esqueci a senha" e mostra/oculta a senha', () => {
@@ -132,6 +136,26 @@ describe('Cadastro', () => {
 
     expect(texto(fixture)).toContain('Conta criada! Enviamos um link de confirmação');
     expect(TestBed.inject(SessaoService).autenticado()).toBe(true);
+  });
+
+  it('conta criada mas login automático falhou: não reabre o cadastro', () => {
+    const { fixture, http } = montar(Cadastro);
+    fixture.componentInstance.formulario.setValue({
+      nome: 'Ana',
+      email: 'ana@exemplo.com',
+      senha: 'uma senha bem longa',
+    });
+
+    fixture.componentInstance.criar();
+    http.expectOne('/api/v1/auth/registrar').flush(ANA, { status: 201, statusText: 'Created' });
+    http
+      .expectOne('/api/v1/auth/login')
+      .flush(null, { status: 429, statusText: 'Too Many Requests' });
+
+    expect(texto(fixture)).toContain('Conta criada; entre com seu e-mail e senha.');
+    const elemento = fixture.nativeElement as HTMLElement;
+    expect(elemento.querySelector('form')).toBeNull();
+    expect(elemento.querySelector('a[href="/entrar"]')).not.toBeNull();
   });
 
   it('e-mail já cadastrado mostra a mensagem da API', () => {

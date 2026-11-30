@@ -1,4 +1,7 @@
-import { Injectable, OnDestroy, computed, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+
+import { urlDeEntrar } from './url-de-entrar';
 
 export type Papel = 'admin' | 'cliente';
 
@@ -27,6 +30,7 @@ const ATRASO_MAXIMO = 2 ** 31 - 1;
  */
 @Injectable({ providedIn: 'root' })
 export class SessaoService implements OnDestroy {
+  private readonly router = inject(Router);
   private readonly usuarioAtual = signal<UsuarioSessao | null>(null);
   private tokenAtual: Token | null = lerGuardado();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -76,6 +80,21 @@ export class SessaoService implements OnDestroy {
     }
   }
 
+  /** Sessão vencida: quem estava logado volta ao login, lembrando onde estava. */
+  encerrarEVoltarAoLogin(): void {
+    if (!this.autenticado()) {
+      this.encerrar();
+      return;
+    }
+    const destino = this.router.url;
+    this.encerrar();
+    void this.router.navigateByUrl(urlDeEntrar(this.router, destino));
+  }
+
+  private expirar(): void {
+    this.encerrarEVoltarAoLogin();
+  }
+
   ngOnDestroy(): void {
     clearTimeout(this.timer);
   }
@@ -90,7 +109,7 @@ export class SessaoService implements OnDestroy {
       return;
     }
     const restante = Date.parse(this.tokenAtual.expira_em) - Date.now();
-    this.timer = setTimeout(() => this.encerrar(), Math.min(Math.max(restante, 0), ATRASO_MAXIMO));
+    this.timer = setTimeout(() => this.expirar(), Math.min(Math.max(restante, 0), ATRASO_MAXIMO));
   }
 }
 

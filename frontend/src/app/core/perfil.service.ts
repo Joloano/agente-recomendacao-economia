@@ -16,10 +16,13 @@ export class PerfilService {
   private readonly api = inject(ApiService);
   private readonly sessao = inject(SessaoService);
 
-  /** Trocar o e-mail exige a senha atual (401 se errada); o novo e-mail fica pendente. */
+  /**
+   * Trocar o e-mail exige a senha atual (401 se errada); o novo e-mail fica pendente.
+   * Sem senha no corpo, um 401 só pode ser sessão expirada.
+   */
   atualizar(dados: AlteracaoPerfil): Observable<UsuarioSessao> {
     return this.api
-      .patch<UsuarioSessao>('usuarios/eu', dados, { manter401: true })
+      .patch<UsuarioSessao>('usuarios/eu', dados, { manter401: dados.senha_atual !== undefined })
       .pipe(tap((usuario) => this.sessao.iniciar(usuario)));
   }
 

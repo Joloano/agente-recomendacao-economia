@@ -48,6 +48,14 @@ describe('Perfil', () => {
     expect(TestBed.inject(SessaoService).usuario()?.nome).toBe('Ana Maria');
   });
 
+  it('o mesmo e-mail com maiúsculas e espaços não conta como troca', () => {
+    const { fixture } = montar();
+
+    fixture.componentInstance.dados.controls.email.setValue(' ANA@Exemplo.com ');
+
+    expect(fixture.componentInstance.emailMudou()).toBe(false);
+  });
+
   it('trocar o e-mail pede a senha atual e deixa o novo pendente', () => {
     const { fixture, http } = montar();
     const { email, senhaAtual } = fixture.componentInstance.dados.controls;

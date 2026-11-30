@@ -2,7 +2,7 @@ import { HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, firstValueFrom, map, of, switchMap, tap, throwError } from 'rxjs';
 
-import { ApiService } from './api.service';
+import { ApiService, ErroApi } from './api.service';
 import { SessaoService, Token, UsuarioSessao } from './sessao.service';
 
 /** Login, cadastro e restauração da sessão (JWT do `auth/login`). */
@@ -45,8 +45,12 @@ export class AutenticacaoService {
     return firstValueFrom(
       this.carregarUsuario().pipe(
         map(() => undefined),
-        catchError(() => {
-          this.sessao.encerrar();
+        catchError((erro: unknown) => {
+          // Só um token recusado acaba com a sessão; numa queda de rede ou erro 5xx ele fica
+          // guardado e vale na próxima abertura (o interceptor cuida de um 401 depois).
+          if (erro instanceof ErroApi && (erro.status === 401 || erro.status === 403)) {
+            this.sessao.encerrar();
+          }
           return of(undefined);
         }),
       ),

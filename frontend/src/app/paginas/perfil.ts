@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -21,6 +22,11 @@ import {
   SENHA_MINIMA,
   senhasIguais,
 } from './conta/senha';
+
+/** A API guarda o e-mail em minúsculas; espaços e caixa não contam como troca. */
+function normalizar(email: string): string {
+  return email.trim().toLowerCase();
+}
 
 /** Estado de um envio: mensagem de sucesso ou de erro, anunciada pelo leitor de tela. */
 interface Retorno {
@@ -96,8 +102,8 @@ export class Perfil {
 
   constructor() {
     // A senha atual só é pedida (e exigida) quando o e-mail muda.
-    this.dados.controls.email.valueChanges.subscribe((email) => {
-      const mudou = email.trim().toLowerCase() !== this.usuario()?.email;
+    this.dados.controls.email.valueChanges.pipe(takeUntilDestroyed()).subscribe((email) => {
+      const mudou = normalizar(email) !== normalizar(this.usuario()?.email ?? '');
       this.emailMudou.set(mudou);
       const senhaAtual = this.dados.controls.senhaAtual;
       senhaAtual.setValidators(mudou ? [Validators.required] : []);

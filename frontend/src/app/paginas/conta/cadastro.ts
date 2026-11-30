@@ -5,7 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { switchMap, tap } from 'rxjs';
 
 import { ErroApi } from '../../core/api.service';
 import { AutenticacaoService } from '../../core/autenticacao.service';
@@ -32,9 +32,16 @@ import { SENHA_MAXIMA, SENHA_MINIMA } from './senha';
         </p>
         <p>Você já pode usar o sistema. Confira também a caixa de spam.</p>
         <a mat-flat-button routerLink="/inicio">Começar</a>
+      } @else if (semLogin()) {
+        <p class="linha sucesso" #confirmacao tabindex="-1">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>
+          Conta criada; entre com seu e-mail e senha.
+        </p>
+        <p>Enviamos também um link de confirmação para o seu e-mail.</p>
+        <a mat-flat-button routerLink="/entrar">Entrar</a>
       }
     </div>
-    @if (!criadaPara()) {
+    @if (!criadaPara() && !semLogin()) {
       <form [formGroup]="formulario" (ngSubmit)="criar()" novalidate>
         <mat-form-field appearance="outline" class="campo">
           <mat-label>Nome</mat-label>
@@ -124,6 +131,8 @@ export class Cadastro {
   readonly visivel = signal(false);
   readonly enviando = signal(false);
   readonly criadaPara = signal('');
+  /** A conta foi criada, mas o login automático falhou: não se cadastra de novo. */
+  readonly semLogin = signal(false);
   readonly erro = signal('');
 
   criar(): void {
@@ -138,15 +147,24 @@ export class Cadastro {
     this.erro.set('');
     const { senha } = this.formulario.getRawValue();
     // Com a conta criada, já entra: ninguém precisa digitar tudo de novo.
+    let criada = false;
     this.autenticacao
       .registrar(nome.value, email.value, senha)
-      .pipe(switchMap(() => this.autenticacao.entrar(email.value, senha)))
+      .pipe(
+        tap(() => (criada = true)),
+        switchMap(() => this.autenticacao.entrar(email.value, senha)),
+      )
       .subscribe({
         next: (usuario) => {
           this.criadaPara.set(usuario.email);
           this.focar(() => this.confirmacao());
         },
         error: (erro: ErroApi) => {
+          if (criada) {
+            this.semLogin.set(true);
+            this.focar(() => this.confirmacao());
+            return;
+          }
           this.erro.set(erro.message);
           this.enviando.set(false);
         },
