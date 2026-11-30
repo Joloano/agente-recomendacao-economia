@@ -136,6 +136,17 @@ por no máximo a janela do limite, um HMAC do e-mail ou do IP de cada tentativa 
 - A posição é única por simulação; a constraint é adiável, para a reordenação trocar posições na
   mesma transação.
 
+**Regras da API de equipamentos e categorias (#31)**
+
+- `DELETE /api/v1/residencias/{id}/equipamentos/{eq}` é sempre **exclusão lógica**: grava
+  `removido_em` e o equipamento some da listagem e da leitura (404), mas recomendações e simulações
+  antigas continuam apontando para ele. O acesso é o da residência (cliente só as suas; admin todas).
+- `consumo_diario_estimado` é calculado no backend (`app/agente/consumo.py`): energia
+  `potencia_kw × horas` (kWh/dia); água `vazao_litros_min × 60 × horas` (litros/dia). A economia
+  potencial não pode passar do consumo. Ao trocar de recurso no PATCH, a medida antiga é limpa.
+- Categoria (`/api/v1/admin/categorias`, só admin; leitura em `/api/v1/categorias`) usada por
+  qualquer equipamento, mesmo removido, não pode ser excluída nem trocar de recurso (409).
+
 ## Diagrama de classes (backend Python)
 
 ```mermaid
@@ -213,7 +224,11 @@ classDiagram
     }
 
     class UsuarioService
-    class EquipamentoService
+    class ServicoEquipamentos {
+        +criar(Usuario, residencia_id, dados) Equipamento
+        +excluir(Usuario, residencia_id, id) soft_delete
+    }
+    class ServicoCategorias
     class SimulacaoService
     class AuthService {
         +autenticar(email, senha) Token
@@ -234,7 +249,9 @@ classDiagram
     AgenteRecomendador --> CalculadoraUtilidade
     SimulacaoService --> AgenteRecomendador
     UsuarioService --> AuthService
-    EquipamentoService --> Equipamento
+    ServicoEquipamentos --> Equipamento
+    ServicoEquipamentos --> Categoria
+    ServicoCategorias --> Categoria
 ```
 
 ## Núcleo do agente (`app/agente/`, implementado)
