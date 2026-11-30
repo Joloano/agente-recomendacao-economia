@@ -7,11 +7,14 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { routes } from '../../app.routes';
 
+import { SessaoService, UsuarioSessao } from '../../core/sessao.service';
+
 import { EsqueciSenha } from './esqueci-senha';
 import { RedefinirSenha } from './redefinir-senha';
 import { VerificarEmail } from './verificar-email';
 
 const TOKEN = 'a'.repeat(43);
+const ANA: UsuarioSessao = { id: '1', nome: 'Ana', email: 'ana@exemplo.com', papel: 'cliente' };
 
 function montar<T>(
   componente: Type<T>,
@@ -54,6 +57,29 @@ describe('VerificarEmail', () => {
 
     expect(texto(fixture)).toContain('Seu e-mail foi confirmado');
     expect(navegar).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+    // Sem ninguém logado, o próximo passo é entrar.
+    expect(fixture.nativeElement.querySelector('a[href="/entrar"]')).not.toBeNull();
+  });
+
+  it('com a pessoa logada, atualiza a sessão com o e-mail confirmado', () => {
+    const { fixture, http } = montar(VerificarEmail, TOKEN);
+    TestBed.inject(SessaoService).iniciar({ ...ANA, email_pendente: 'nova@exemplo.com' });
+
+    http
+      .expectOne('/api/v1/auth/verificacao/confirmar')
+      .flush({ ...ANA, email: 'nova@exemplo.com', email_pendente: null });
+
+    expect(TestBed.inject(SessaoService).usuario()?.email).toBe('nova@exemplo.com');
+    expect(texto(fixture)).toContain('Ver meu perfil');
+  });
+
+  it('não troca a sessão por outra conta', () => {
+    const { http } = montar(VerificarEmail, TOKEN);
+    TestBed.inject(SessaoService).iniciar(ANA);
+
+    http.expectOne('/api/v1/auth/verificacao/confirmar').flush({ ...ANA, id: '2', nome: 'Bia' });
+
+    expect(TestBed.inject(SessaoService).usuario()?.nome).toBe('Ana');
   });
 
   it('mostra a mensagem da API quando o link expirou', () => {
@@ -232,7 +258,19 @@ describe('Rotas reais', () => {
     expect(req.request.body).toEqual({ token: TOKEN });
   });
 
-  it('a raiz continua levando ao início', async () => {
+  it('a raiz leva ao início de quem está logado', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(SessaoService).iniciar(ANA);
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/');
+
+    expect(TestBed.inject(Router).url).toBe('/inicio');
+  });
+
+  it('sem login, a raiz leva à tela de entrar', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     });
@@ -240,6 +278,6 @@ describe('Rotas reais', () => {
 
     await harness.navigateByUrl('/');
 
-    expect(TestBed.inject(Router).url).toBe('/inicio');
+    expect(TestBed.inject(Router).url).toBe('/entrar');
   });
 });

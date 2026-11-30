@@ -30,7 +30,7 @@ import { criarFocoAposRender } from './foco';
           Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha.
         </p>
         <p>O link vale por 30 minutos. Confira também a caixa de spam.</p>
-        <a mat-stroked-button routerLink="/inicio">Voltar para o início</a>
+        <a mat-stroked-button routerLink="/entrar">Voltar para o login</a>
       }
     </div>
     @if (!enviado()) {

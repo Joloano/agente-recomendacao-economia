@@ -1,16 +1,6 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import {
-  AbstractControl,
-  FormControl,
-  FormGroup,
-  FormGroupDirective,
-  NgForm,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -19,23 +9,13 @@ import { RouterLink } from '@angular/router';
 import { ErroApi } from '../../core/api.service';
 import { ContaService } from '../../core/conta.service';
 import { criarFocoAposRender } from './foco';
+import {
+  ConfirmacaoErrorStateMatcher,
+  SENHA_MAXIMA as TAMANHO_MAXIMO,
+  SENHA_MINIMA as TAMANHO_MINIMO,
+  senhasIguais,
+} from './senha';
 import { lerTokenDaUrl } from './token-da-url';
-
-const TAMANHO_MINIMO = 10;
-const TAMANHO_MAXIMO = 128; // o mesmo limite do backend
-
-function senhasIguais(grupo: AbstractControl): ValidationErrors | null {
-  const { senha, confirmacao } = grupo.value as { senha: string; confirmacao: string };
-  return senha && confirmacao && senha !== confirmacao ? { diferentes: true } : null;
-}
-
-/** O campo de confirmação fica em erro também quando as senhas são diferentes (erro do grupo). */
-class ConfirmacaoErrorStateMatcher implements ErrorStateMatcher {
-  isErrorState(controle: FormControl | null, form: FormGroupDirective | NgForm | null): boolean {
-    const tocado = !!controle && (controle.touched || !!form?.submitted);
-    return tocado && (!!controle?.invalid || !!controle?.parent?.hasError('diferentes'));
-  }
-}
 
 @Component({
   selector: 'app-redefinir-senha',
@@ -55,8 +35,7 @@ class ConfirmacaoErrorStateMatcher implements ErrorStateMatcher {
           <mat-icon aria-hidden="true">check_circle</mat-icon>
           Senha alterada! Por segurança, você saiu de todos os aparelhos.
         </p>
-        <!-- Leva à tela de login quando ela existir (#36). -->
-        <a mat-flat-button routerLink="/inicio">Ir para o início</a>
+        <a mat-flat-button routerLink="/entrar">Entrar</a>
       }
     </div>
     @if (!concluido()) {
