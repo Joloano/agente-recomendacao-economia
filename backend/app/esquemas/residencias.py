@@ -3,9 +3,9 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.agente.dominio import TOLERANCIA_SOMA_PESOS, ErroAgente, Pesos
 from app.esquemas.autenticacao import Nome
@@ -62,9 +62,12 @@ class PreferenciaEntrada(BaseModel):
     peso_flexibilidade: Peso
     peso_baixo_esforco: Peso
 
-    @model_validator(mode="after")
-    def _validar_soma(self) -> Self:
-        # A regra é a do domínio (`Pesos`): uma só fonte de verdade.
+    def validar_soma(self) -> None:
+        """Soma 1 com tolerância de 0,001; a regra é a do domínio (`Pesos`).
+
+        Fica fora do Pydantic para o 422 apontar o campo `preferencia` (um validador de
+        modelo não tem campo e sairia com `campo: ""`). Levanta ValueError.
+        """
         try:
             self.como_pesos()
         except ErroAgente as erro:
@@ -78,7 +81,6 @@ class PreferenciaEntrada(BaseModel):
                 f"{erro} A soma enviada foi {soma.normalize():f} "
                 f"(tolerância de {TOLERANCIA_SOMA_PESOS})."
             ) from erro
-        return self
 
     def como_pesos(self) -> Pesos:
         return Pesos(

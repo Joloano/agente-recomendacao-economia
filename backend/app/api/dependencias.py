@@ -1,6 +1,5 @@
 """Dependências comuns das rotas: sessão, configuração, usuário autenticado e papéis."""
 
-import uuid
 from typing import Annotated
 
 from fastapi import Depends
@@ -9,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.banco import obter_sessao
 from app.core.config import Configuracoes, obter_configuracoes
-from app.core.erros import AcessoNegado, NaoAutenticado, NaoEncontrado, TokenRecusado
+from app.core.erros import AcessoNegado, NaoAutenticado, TokenRecusado
 from app.core.seguranca import TokenInvalido, ler_token_acesso
 from app.modelos import Papel, Usuario
 
@@ -51,13 +50,3 @@ def exigir_admin(usuario: UsuarioDep) -> Usuario:
 
 
 AdminDep = Annotated[Usuario, Depends(exigir_admin)]
-
-
-def garantir_acesso(usuario: Usuario, dono_id: uuid.UUID | None, recurso: str) -> None:
-    """Cliente só acessa o que é seu; admin acessa tudo.
-
-    Para quem não é dono, responde 404 (e não 403) para não revelar que o recurso existe.
-    """
-    if usuario.papel is Papel.ADMIN or (dono_id is not None and dono_id == usuario.id):
-        return
-    raise NaoEncontrado(f"{recurso} não encontrado(a).")

@@ -1,25 +1,30 @@
 """API de residências e preferências, contra o PostgreSQL real."""
 
+import threading
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import Engine, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.agente import Recurso
+from app.agente import Recurso, Resposta
 from app.core.banco import obter_sessao
 from app.core.config import Ambiente, Configuracoes, obter_configuracoes
+from app.core.erros import NaoEncontrado
 from app.core.seguranca import gerar_hash
+from app.esquemas.residencias import PreferenciaEntrada, ResidenciaAtualizacao
 from app.fabrica import criar_app
 from app.modelos import (
     Categoria,
     Equipamento,
+    Feedback,
     Papel,
     Preferencia,
     Recomendacao,
@@ -27,6 +32,7 @@ from app.modelos import (
     Simulacao,
     Usuario,
 )
+from app.servicos.residencias import MENSAGEM_DONO_INVALIDO, ServicoResidencias
 from tests.integracao.test_modelos import _equipamento, _recomendacao, _residencia, _simulacao
 
 CONFIG = Configuracoes(_env_file=None, ambiente=Ambiente.TESTE, jwt_segredo="t" * 48)
@@ -167,6 +173,7 @@ def test_residencia_alheia_responde_404(
     )
 
     assert alheia.status_code == inexistente.status_code == 404
+    assert alheia.headers["content-type"] == "application/problem+json"
     assert alheia.json()["detail"] == inexistente.json()["detail"]
     # Nada mudou para a dona.
     assert cliente.get(f"{URL}/{da_bia['id']}", headers=h_bia).json()["nome"] == DADOS["nome"]
@@ -182,6 +189,7 @@ def test_cliente_nao_cria_para_outra_conta(
 ) -> None:
     resposta = cliente.post(URL, json={**DADOS, "usuario_id": str(bia.id)}, headers=h_ana)
     assert resposta.status_code == 403
+    assert resposta.headers["content-type"] == "application/problem+json"
 
 
 def test_cliente_pode_informar_o_proprio_id(
@@ -231,7 +239,30 @@ def test_admin_com_dono_inexistente_recebe_422(
 ) -> None:
     resposta = cliente.post(URL, json={**DADOS, "usuario_id": str(uuid.uuid4())}, headers=h_admin)
     assert resposta.status_code == 422
-    assert "dono não existe" in resposta.json()["detail"]
+    assert resposta.headers["content-type"] == "application/problem+json"
+    assert resposta.json()["erros"] == [{"campo": "usuario_id", "mensagem": MENSAGEM_DONO_INVALIDO}]
+
+
+def test_admin_nao_cria_para_dono_inativo(
+    cliente: TestClient, sessao: Session, bia: Usuario, h_admin: dict[str, str]
+) -> None:
+    bia.ativo = False
+    sessao.flush()
+    resposta = cliente.post(URL, json={**DADOS, "usuario_id": str(bia.id)}, headers=h_admin)
+    assert resposta.status_code == 422
+    assert resposta.json()["erros"][0]["campo"] == "usuario_id"
+
+
+def test_admin_le_residencia_alheia_e_recebe_422_em_pesos_invalidos(
+    cliente: TestClient, h_bia: dict[str, str], h_admin: dict[str, str]
+) -> None:
+    caminho = f"{URL}/{_nova(cliente, h_bia)['id']}"
+    assert cliente.get(caminho, headers=h_admin).status_code == 200
+    resposta = cliente.put(
+        f"{caminho}/preferencias", json={**PESOS, "peso_economia": "0.9"}, headers=h_admin
+    )
+    assert resposta.status_code == 422
+    assert resposta.json()["erros"][0]["campo"] == "preferencia"
 
 
 # ---------- validação ----------
@@ -284,6 +315,8 @@ def test_pesos_que_nao_somam_1_respondem_422_com_mensagem_clara(
     resposta = cliente.put(caminho, json={**PESOS, "peso_economia": "0.5"}, headers=h_ana)
 
     assert resposta.status_code == 422
+    assert resposta.headers["content-type"] == "application/problem+json"
+    assert resposta.json()["erros"][0]["campo"] == "preferencia"
     mensagem = resposta.json()["erros"][0]["mensagem"]
     assert "Os pesos devem somar 1" in mensagem
     assert "1.1" in mensagem
@@ -304,23 +337,43 @@ def test_soma_no_limite_da_tolerancia_e_aceita(cliente: TestClient, h_ana: dict[
 
 # ---------- exclusão em cascata e banco ----------
 def test_exclusao_apaga_equipamentos_simulacoes_e_historico(
-    cliente: TestClient, sessao: Session, ana: Usuario, h_ana: dict[str, str]
+    cliente: TestClient, sessao: Session, ana: Usuario, bia: Usuario, h_ana: dict[str, str]
 ) -> None:
-    residencia = _residencia(ana)
     categoria = Categoria(nome="tv", recurso=Recurso.ENERGIA, descricao_acao="Desligar a TV.")
-    equipamento = _equipamento(residencia, categoria)
-    simulacao = _simulacao(residencia)
-    sessao.add_all([residencia, _recomendacao(simulacao, equipamento)])
-    residencia.preferencia = Preferencia(**{k: Decimal(v) for k, v in PESOS.items()})
-    sessao.flush()
-    residencia_id = residencia.id
+    ids = {}
+    for dona in (ana, bia):
+        residencia = _residencia(dona)
+        equipamento = _equipamento(residencia, categoria)
+        removido = _equipamento(residencia, categoria, nome="Velho", removido_em=datetime.now(UTC))
+        recomendacao = _recomendacao(_simulacao(residencia), equipamento)
+        recomendacao.feedback = Feedback(
+            usuario=dona,
+            resposta=Resposta.ACEITAR,
+            consumo_antes=Decimal("0.6"),
+            consumo_depois=Decimal("0.4"),
+        )
+        residencia.preferencia = Preferencia(**{k: Decimal(v) for k, v in PESOS.items()})
+        sessao.add_all([residencia, removido, recomendacao])
+        sessao.flush()
+        ids[dona.id] = residencia.id
     sessao.expunge_all()
 
-    assert cliente.delete(f"{URL}/{residencia_id}", headers=h_ana).status_code == 204
+    assert cliente.delete(f"{URL}/{ids[ana.id]}", headers=h_ana).status_code == 204
 
-    for modelo in (Residencia, Preferencia, Equipamento, Simulacao, Recomendacao):
-        assert sessao.scalar(select(func.count()).select_from(modelo)) == 0, modelo.__name__
-    assert sessao.scalar(select(func.count()).select_from(Categoria)) == 1
+    # Só a residência da Bia sobra, com tudo o que é dela (2 equipamentos, 1 de cada resto).
+    esperado = {
+        Residencia: 1,
+        Preferencia: 1,
+        Equipamento: 2,
+        Simulacao: 1,
+        Recomendacao: 1,
+        Feedback: 1,
+        Categoria: 1,
+    }
+    for modelo, quantidade in esperado.items():
+        assert sessao.scalar(select(func.count()).select_from(modelo)) == quantidade, modelo
+    assert sessao.scalar(select(Residencia.id)) == ids[bia.id]
+    assert set(sessao.scalars(select(Equipamento.residencia_id))) == {ids[bia.id]}
 
 
 def test_banco_recusa_tarifa_zero(sessao: Session, ana: Usuario) -> None:
@@ -329,3 +382,85 @@ def test_banco_recusa_tarifa_zero(sessao: Session, ana: Usuario) -> None:
     sessao.add(residencia)
     with pytest.raises(IntegrityError, match="tarifas_positivas"):
         sessao.flush()
+
+
+# ---------- concorrência (transações reais, fora do rollback por teste) ----------
+@pytest.fixture
+def confirmados(engine: Engine) -> Iterator[tuple[Usuario, Residencia]]:
+    """Dona e residência confirmadas no banco, apagadas ao fim (cascata pelo usuário)."""
+    with Session(engine, expire_on_commit=False) as sessao:
+        dona = _criar_usuario(sessao, f"{uuid.uuid4().hex}@exemplo.com")
+        residencia = _residencia(dona)
+        sessao.add(residencia)
+        sessao.commit()
+    try:
+        yield dona, residencia
+    finally:
+        with Session(engine) as limpeza:
+            limpeza.execute(delete(Usuario).where(Usuario.id == dona.id))
+            limpeza.commit()
+
+
+def test_puts_simultaneos_de_preferencias_nao_dao_500(
+    engine: Engine, confirmados: tuple[Usuario, Residencia]
+) -> None:
+    dona, residencia = confirmados
+    app: FastAPI = criar_app(CONFIG)
+
+    def sessao_por_requisicao() -> Iterator[Session]:
+        with Session(engine) as sessao:
+            yield sessao
+
+    app.dependency_overrides[obter_sessao] = sessao_por_requisicao
+    app.dependency_overrides[obter_configuracoes] = lambda: CONFIG
+    barreira = threading.Barrier(2)
+    respostas: list[int] = []
+    trava = threading.Lock()
+    caminho = f"{URL}/{residencia.id}/preferencias"
+
+    with TestClient(app) as cliente:
+        h = _auth(cliente, dona.email)
+
+        def enviar(pesos: dict[str, str]) -> None:
+            barreira.wait()
+            codigo = cliente.put(caminho, json=pesos, headers=h).status_code
+            with trava:
+                respostas.append(codigo)
+
+        outros = {**PESOS, "peso_economia": "0.1", "peso_baixo_esforco": "0.4"}
+        threads = [threading.Thread(target=enviar, args=(p,)) for p in (PESOS, outros)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+
+    assert respostas == [200, 200]
+    with Session(engine) as sessao:
+        total = sessao.scalar(
+            select(func.count())
+            .select_from(Preferencia)
+            .where(Preferencia.residencia_id == residencia.id)
+        )
+    assert total == 1
+
+
+@pytest.mark.parametrize("acao", ["patch", "put"])
+def test_alterar_residencia_excluida_por_outra_requisicao_da_404(
+    engine: Engine, confirmados: tuple[Usuario, Residencia], acao: str
+) -> None:
+    dona, residencia = confirmados
+    with Session(engine) as primeira, Session(engine) as segunda:
+        servico = ServicoResidencias(primeira)
+        solicitante = primeira.get(Usuario, dona.id)
+        assert solicitante is not None
+        servico.obter(solicitante, residencia.id)  # carregada antes da exclusão
+        segunda.execute(delete(Residencia).where(Residencia.id == residencia.id))
+        segunda.commit()
+
+        with pytest.raises(NaoEncontrado):
+            if acao == "patch":
+                dados = ResidenciaAtualizacao(numero_moradores=2)
+                servico.atualizar(solicitante, residencia.id, dados)
+            else:
+                pesos = PreferenciaEntrada.model_validate(PESOS)
+                servico.definir_preferencias(solicitante, residencia.id, pesos)

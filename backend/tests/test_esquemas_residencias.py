@@ -23,24 +23,26 @@ RESIDENCIA: dict[str, Any] = {
 
 
 def test_pesos_validos() -> None:
-    pesos = PreferenciaEntrada.model_validate(PESOS).como_pesos()
-    assert pesos.economia == Decimal("0.4")
+    entrada = PreferenciaEntrada.model_validate(PESOS)
+    entrada.validar_soma()
+    assert entrada.como_pesos().economia == Decimal("0.4")
 
 
-@pytest.mark.parametrize("ultimo", ["0.1009", "0.0991"])
+@pytest.mark.parametrize("ultimo", ["0.1009", "0.0991", "0.101", "0.099"])
 def test_soma_dentro_da_tolerancia(ultimo: str) -> None:
-    PreferenciaEntrada.model_validate({**PESOS, "peso_baixo_esforco": ultimo})
+    PreferenciaEntrada.model_validate({**PESOS, "peso_baixo_esforco": ultimo}).validar_soma()
 
 
 @pytest.mark.parametrize("ultimo", ["0.1011", "0.0989", "0.5"])
 def test_soma_fora_da_tolerancia_tem_mensagem_clara(ultimo: str) -> None:
-    with pytest.raises(ValidationError, match="Os pesos devem somar 1") as erro:
-        PreferenciaEntrada.model_validate({**PESOS, "peso_baixo_esforco": ultimo})
+    entrada = PreferenciaEntrada.model_validate({**PESOS, "peso_baixo_esforco": ultimo})
+    with pytest.raises(ValueError, match="Os pesos devem somar 1") as erro:
+        entrada.validar_soma()
     assert "A soma enviada foi" in str(erro.value)
 
 
-@pytest.mark.parametrize("valor", ["-0.1", "1.1"])
-def test_peso_fora_de_0_a_1(valor: str) -> None:
+@pytest.mark.parametrize("valor", ["-0.1", "1.1", "0.12345"])
+def test_peso_fora_de_0_a_1_ou_com_casas_demais(valor: str) -> None:
     with pytest.raises(ValidationError):
         PreferenciaEntrada.model_validate({**PESOS, "peso_economia": valor})
 
@@ -60,7 +62,9 @@ def test_peso_faltando_ou_extra() -> None:
         ("meta_energia_kwh_dia", "-0.1"),
         ("numero_moradores", 0),
         ("numero_moradores", 51),
-        ("tarifa_energia_rs_kwh", "0.00001"),
+        ("tarifa_energia_rs_kwh", "0.00001"),  # mais de 4 casas
+        ("tarifa_energia_rs_kwh", "123456789.5"),  # 9 dígitos inteiros em Numeric(12, 4)
+        ("meta_agua_litros_dia", "12345678901.5"),  # 11 dígitos inteiros em Numeric(14, 4)
     ],
 )
 def test_limites_da_residencia(campo: str, valor: object) -> None:
@@ -68,8 +72,18 @@ def test_limites_da_residencia(campo: str, valor: object) -> None:
         ResidenciaCriacao.model_validate({**RESIDENCIA, campo: valor})
 
 
-def test_meta_zero_e_aceita() -> None:
-    dados = ResidenciaCriacao.model_validate({**RESIDENCIA, "meta_agua_litros_dia": "0"})
+def test_decimais_aceitos() -> None:
+    dados = ResidenciaCriacao.model_validate(
+        {
+            **RESIDENCIA,
+            "tarifa_energia_rs_kwh": 0.95,  # número JSON (float)
+            "tarifa_agua_rs_m3": "8.50000",  # zeros à direita não contam como casas
+            "meta_energia_kwh_dia": "1234567890.1234",  # limite exato de Numeric(14, 4)
+            "meta_agua_litros_dia": "0",
+        }
+    )
+    assert dados.tarifa_energia_rs_kwh == Decimal("0.95")
+    assert dados.tarifa_agua_rs_m3 == Decimal("8.5")
     assert dados.meta_agua_litros_dia == 0
 
 

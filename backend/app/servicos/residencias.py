@@ -8,19 +8,20 @@ import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.exc import StaleDataError
 
-from app.api.dependencias import garantir_acesso
-from app.core.erros import AcessoNegado, DadosRecusados
+from app.core.erros import AcessoNegado, CampoRecusado, NaoEncontrado
 from app.esquemas.paginacao import ParametrosPagina
 from app.esquemas.residencias import PreferenciaEntrada, ResidenciaAtualizacao, ResidenciaCriacao
 from app.modelos import Papel, Preferencia, Residencia, Usuario
+from app.servicos.autorizacao import garantir_acesso
 
 RECURSO = "Residência"
-
-
-class DonoInvalido(DadosRecusados):
-    """O admin indicou um dono que não existe."""
+MENSAGEM_NAO_ENCONTRADA = f"{RECURSO} não encontrado(a)."
+MENSAGEM_DONO_INVALIDO = "O usuário indicado como dono não existe ou está inativo."
 
 
 class ServicoResidencias:
@@ -60,11 +61,17 @@ class ServicoResidencias:
         if dono_id != solicitante.id:
             if solicitante.papel is not Papel.ADMIN:
                 raise AcessoNegado("Você só pode cadastrar residências para a sua conta.")
-            if self._sessao.get(Usuario, dono_id) is None:
-                raise DonoInvalido("O usuário indicado como dono não existe.")
+            dono = self._sessao.get(Usuario, dono_id)
+            if dono is None or not dono.ativo:
+                raise CampoRecusado("usuario_id", MENSAGEM_DONO_INVALIDO)
         residencia = Residencia(usuario_id=dono_id, **dados.model_dump(exclude={"usuario_id"}))
         self._sessao.add(residencia)
-        self._sessao.commit()
+        try:
+            self._sessao.commit()
+        except IntegrityError as erro:
+            # O dono foi excluído entre a checagem e o INSERT (FK violada).
+            self._sessao.rollback()
+            raise CampoRecusado("usuario_id", MENSAGEM_DONO_INVALIDO) from erro
         self._sessao.refresh(residencia)
         return residencia
 
@@ -74,7 +81,7 @@ class ServicoResidencias:
         residencia = self.obter(solicitante, residencia_id)
         for campo, valor in dados.model_dump(exclude_unset=True).items():
             setattr(residencia, campo, valor)
-        self._sessao.commit()
+        self._confirmar_ou_404(StaleDataError)
         self._sessao.refresh(residencia)
         return residencia
 
@@ -82,19 +89,41 @@ class ServicoResidencias:
         """Exclusão definitiva: o banco apaga em cascata preferência, equipamentos,
         simulações, recomendações e feedbacks da residência."""
         self._sessao.delete(self.obter(solicitante, residencia_id))
-        self._sessao.commit()
+        self._confirmar_ou_404(StaleDataError)
 
     def definir_preferencias(
         self, solicitante: Usuario, residencia_id: uuid.UUID, dados: PreferenciaEntrada
     ) -> Residencia:
-        """Cria ou substitui os pesos da residência (PUT idempotente)."""
+        """Cria ou substitui os pesos (PUT idempotente).
+
+        Upsert atômico no banco: dois PUTs simultâneos não colidem na unicidade de
+        `residencia_id`; o último a gravar vale.
+        """
+        try:
+            dados.validar_soma()
+        except ValueError as erro:
+            raise CampoRecusado("preferencia", str(erro)) from erro
         residencia = self.obter(solicitante, residencia_id)
         valores = dados.model_dump()
-        if residencia.preferencia is None:
-            residencia.preferencia = Preferencia(**valores)
-        else:
-            for campo, valor in valores.items():
-                setattr(residencia.preferencia, campo, valor)
-        self._sessao.commit()
-        self._sessao.refresh(residencia)
+        comando = insert(Preferencia).values(
+            id=uuid.uuid4(), residencia_id=residencia.id, **valores
+        )
+        comando = comando.on_conflict_do_update(
+            index_elements=[Preferencia.residencia_id],
+            set_={**valores, "atualizado_em": func.clock_timestamp()},
+        )
+        self._sessao.execute(comando)
+        # A residência sumiu no meio do caminho: a FK da preferência é violada.
+        self._confirmar_ou_404(IntegrityError)
+        self._sessao.refresh(residencia, ["preferencia"])
+        if residencia.preferencia is not None:
+            self._sessao.refresh(residencia.preferencia)
         return residencia
+
+    def _confirmar_ou_404(self, erro_esperado: type[Exception]) -> None:
+        """Confirma; se a residência foi excluída por outra requisição, responde 404."""
+        try:
+            self._sessao.commit()
+        except erro_esperado as erro:
+            self._sessao.rollback()
+            raise NaoEncontrado(MENSAGEM_NAO_ENCONTRADA) from erro

@@ -9,12 +9,13 @@ from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.api.dependencias import AdminDep, UsuarioDep, garantir_acesso
+from app.api.dependencias import AdminDep, UsuarioDep
 from app.core.banco import obter_sessao
 from app.core.config import Ambiente, Configuracoes, obter_configuracoes
 from app.core.seguranca import criar_token_acesso, gerar_hash
 from app.fabrica import criar_app
 from app.modelos import Papel, Usuario
+from app.servicos.autorizacao import garantir_acesso
 
 CONFIG = Configuracoes(_env_file=None, ambiente=Ambiente.TESTE, jwt_segredo="t" * 48)
 SENHA = "uma senha bem longa"
