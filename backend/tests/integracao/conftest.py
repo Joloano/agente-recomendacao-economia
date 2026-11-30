@@ -12,8 +12,16 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url
 from sqlalchemy.orm import Session
+
+from app.core.banco import obter_sessao
+from app.core.config import obter_configuracoes
+from app.fabrica import criar_app
+from app.modelos import Papel, Usuario
+from tests.integracao.fabricas import CONFIG, _auth, _criar_usuario
 
 URL = os.environ.get("TESTE_BANCO_URL")
 PASTA_BACKEND = Path(__file__).resolve().parents[2]
@@ -57,3 +65,38 @@ def sessao(engine: Engine) -> Iterator[Session]:
         with Session(bind=conexao, join_transaction_mode="create_savepoint") as sessao:
             yield sessao
         transacao.rollback()
+
+
+# ---------- API: app, usuários e cabeçalhos de autenticação ----------
+@pytest.fixture
+def cliente(sessao: Session) -> Iterator[TestClient]:
+    app: FastAPI = criar_app(CONFIG)
+    app.dependency_overrides[obter_sessao] = lambda: sessao
+    app.dependency_overrides[obter_configuracoes] = lambda: CONFIG
+    with TestClient(app) as cliente:
+        yield cliente
+
+
+@pytest.fixture
+def ana(sessao: Session) -> Usuario:
+    return _criar_usuario(sessao, "ana@exemplo.com")
+
+
+@pytest.fixture
+def bia(sessao: Session) -> Usuario:
+    return _criar_usuario(sessao, "bia@exemplo.com")
+
+
+@pytest.fixture
+def h_ana(cliente: TestClient, ana: Usuario) -> dict[str, str]:
+    return _auth(cliente, ana.email)
+
+
+@pytest.fixture
+def h_bia(cliente: TestClient, bia: Usuario) -> dict[str, str]:
+    return _auth(cliente, bia.email)
+
+
+@pytest.fixture
+def h_admin(cliente: TestClient, sessao: Session) -> dict[str, str]:
+    return _auth(cliente, _criar_usuario(sessao, "chefe@exemplo.com", Papel.ADMIN).email)

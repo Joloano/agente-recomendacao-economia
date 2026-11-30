@@ -13,19 +13,18 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.agente.dominio import Recurso
+from app.core.banco import nome_constraint
 from app.core.erros import Conflito, NaoEncontrado
 from app.esquemas.equipamentos import CategoriaAtualizacao, CategoriaCriacao
 from app.esquemas.paginacao import ParametrosPagina
 from app.modelos import Categoria, Equipamento
 
-MENSAGEM_NAO_ENCONTRADA = "Categoria não encontrado(a)."
+MENSAGEM_NAO_ENCONTRADA = "Categoria não encontrada."
 MENSAGEM_DUPLICADA = "Já existe uma categoria com esse nome para esse recurso."
 MENSAGEM_EM_USO = "A categoria está em uso por equipamentos e não pode ser excluída."
 MENSAGEM_RECURSO_EM_USO = "A categoria está em uso por equipamentos e não pode trocar de recurso."
-MENSAGEM_CONFLITO = (
-    "Conflito: já existe uma categoria com esse nome para esse recurso, "
-    "ou a categoria passou a ser usada por equipamentos."
-)
+UQ_NOME = "uq_categoria_nome_recurso"
+FK_EQUIPAMENTO = "fk_equipamento_categoria_mesmo_recurso"
 
 
 class ServicoCategorias:
@@ -57,7 +56,7 @@ class ServicoCategorias:
     def criar(self, dados: CategoriaCriacao) -> Categoria:
         categoria = Categoria(**dados.model_dump())
         self._sessao.add(categoria)
-        self._confirmar(MENSAGEM_DUPLICADA)
+        self._confirmar()
         self._sessao.refresh(categoria)
         return categoria
 
@@ -71,7 +70,7 @@ class ServicoCategorias:
         for campo, valor in mudancas.items():
             setattr(categoria, campo, valor)
         # Unicidade de nome+recurso, ou um equipamento ligado no meio do caminho (FK composta).
-        self._confirmar(MENSAGEM_DUPLICADA if "recurso" not in mudancas else None)
+        self._confirmar(em_uso=MENSAGEM_RECURSO_EM_USO)
         self._sessao.refresh(categoria)
         return categoria
 
@@ -81,20 +80,26 @@ class ServicoCategorias:
             raise Conflito(MENSAGEM_EM_USO)
         self._sessao.delete(categoria)
         # Corrida: um equipamento passou a usá-la entre a checagem e o DELETE (FK violada).
-        self._confirmar(MENSAGEM_EM_USO)
+        self._confirmar()
 
     def _em_uso(self, categoria_id: uuid.UUID) -> bool:
         return bool(
             self._sessao.scalar(select(exists().where(Equipamento.categoria_id == categoria_id)))
         )
 
-    def _confirmar(self, mensagem_conflito: str | None) -> None:
-        """409 para violação de integridade; 404 se outra requisição apagou a categoria."""
+    def _confirmar(self, *, em_uso: str = MENSAGEM_EM_USO) -> None:
+        """409 por constraint (nome repetido; FK de equipamento que passou a usá-la);
+        404 se outra requisição apagou a categoria; outras violações sobem (bug → 500)."""
         try:
             self._sessao.commit()
         except IntegrityError as erro:
             self._sessao.rollback()
-            raise Conflito(mensagem_conflito or MENSAGEM_CONFLITO) from erro
+            constraint = nome_constraint(erro)
+            if constraint == UQ_NOME:
+                raise Conflito(MENSAGEM_DUPLICADA) from erro
+            if constraint == FK_EQUIPAMENTO:
+                raise Conflito(em_uso) from erro
+            raise
         except StaleDataError as erro:
             self._sessao.rollback()
             raise NaoEncontrado(MENSAGEM_NAO_ENCONTRADA) from erro

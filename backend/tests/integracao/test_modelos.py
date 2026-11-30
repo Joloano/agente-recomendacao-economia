@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.agente import Essencialidade, Recurso, Resposta
+from app.agente import Recurso, Resposta
 from app.modelos import (
     Categoria,
     Equipamento,
@@ -15,72 +15,19 @@ from app.modelos import (
     Papel,
     Preferencia,
     Recomendacao,
-    RecursoSimulacao,
     Residencia,
     Simulacao,
     StatusRecomendacao,
     StatusSimulacao,
     Usuario,
 )
-
-
-# ---------- construtores ----------
-def _usuario(email: str = "ana@exemplo.com") -> Usuario:
-    return Usuario(nome="Ana", email=email, senha_hash="hash")
-
-
-def _residencia(usuario: Usuario) -> Residencia:
-    return Residencia(
-        usuario=usuario,
-        nome="Casa",
-        numero_moradores=3,
-        meta_energia_kwh_dia=Decimal("8.5"),
-        meta_agua_litros_dia=Decimal(450),
-        tarifa_energia_rs_kwh=Decimal("0.93"),
-        tarifa_agua_rs_m3=Decimal("7.2"),
-    )
-
-
-def _equipamento(residencia: Residencia, categoria: Categoria, **mudancas: Any) -> Equipamento:
-    dados: dict[str, Any] = {
-        "residencia": residencia,
-        "categoria": categoria,
-        "nome": "TV",
-        "recurso": Recurso.ENERGIA,
-        "potencia_kw": Decimal("0.12"),
-        "horas_uso_diario": Decimal(5),
-        "consumo_diario_estimado": Decimal("0.6"),
-        "reducao_uso": True,
-        "essencialidade": Essencialidade.NAO_ESSENCIAL,
-        "impacto_conforto_1a5": 2,
-        "flexibilidade_1a5": 4,
-        "esforco_1a5": 1,
-        "economia_potencial": Decimal("0.2"),
-    }
-    return Equipamento(**{**dados, **mudancas})
-
-
-def _simulacao(residencia: Residencia, **mudancas: Any) -> Simulacao:
-    dados: dict[str, Any] = {
-        "residencia": residencia,
-        "recurso": RecursoSimulacao.ENERGIA,
-        "consumo_inicial_energia": Decimal("0.6"),
-        "consumo_estimado_energia": Decimal("0.6"),
-    }
-    return Simulacao(**{**dados, **mudancas})
-
-
-def _recomendacao(simulacao: Simulacao, equipamento: Equipamento, posicao: int = 1) -> Recomendacao:
-    return Recomendacao(
-        simulacao=simulacao,
-        equipamento=equipamento,
-        nota_economia=Decimal(5),
-        nota_conforto=Decimal(4),
-        nota_flexibilidade=Decimal(4),
-        nota_baixo_esforco=Decimal(5),
-        utilidade=Decimal("4.4"),
-        posicao=posicao,
-    )
+from tests.integracao.fabricas import (
+    _equipamento,
+    _recomendacao,
+    _residencia,
+    _simulacao,
+    _usuario,
+)
 
 
 @pytest.fixture

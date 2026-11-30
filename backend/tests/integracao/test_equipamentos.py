@@ -1,4 +1,3 @@
-# ruff: noqa: F811 - fixtures importadas de test_residencias
 """API de equipamentos e de categorias, contra o PostgreSQL real."""
 
 import uuid
@@ -9,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agente import Recurso
@@ -21,19 +21,16 @@ from app.esquemas.equipamentos import (
 from app.modelos import Categoria, Equipamento, Recomendacao, Residencia, Usuario
 from app.servicos.categorias import ServicoCategorias
 from app.servicos.equipamentos import ServicoEquipamentos
-from tests.integracao.test_modelos import _recomendacao, _residencia, _simulacao
-from tests.integracao.test_residencias import (  # noqa: F401 - fixtures reaproveitadas
+from tests.integracao.fabricas import (
     _criar_usuario,
     _nova,
-    ana,
-    bia,
-    cliente,
-    h_admin,
-    h_ana,
-    h_bia,
+    _recomendacao,
+    _residencia,
+    _simulacao,
 )
 
 URL_CAT = "/api/v1/admin/categorias"
+URL_CAT_LEITURA = "/api/v1/categorias"
 
 
 def _url(residencia_id: str) -> str:
@@ -235,7 +232,7 @@ def test_equipamentos_de_residencia_alheia_respondem_404(
 
 def test_sem_token_responde_401(cliente: TestClient) -> None:
     assert cliente.get(_url(str(uuid.uuid4()))).status_code == 401
-    assert cliente.get(URL_CAT).status_code == 401
+    assert cliente.get(URL_CAT_LEITURA).status_code == 401
 
 
 # ---------- exclusão lógica ----------
@@ -283,7 +280,7 @@ def test_admin_gerencia_categorias(
         cliente.post(URL_CAT, json={**dados, "recurso": "agua"}, headers=h_admin).status_code == 201
     )
 
-    filtro = cliente.get(URL_CAT, params={"recurso": "agua"}, headers=h_admin).json()
+    filtro = cliente.get(URL_CAT_LEITURA, params={"recurso": "agua"}, headers=h_admin).json()
     assert [c["recurso"] for c in filtro["itens"]] == ["agua"]
     assert cliente.get(caminho, headers=h_admin).json()["descricao_acao"] == "Troque por LED."
     alterada = cliente.patch(caminho, json={"descricao_acao": "Use luz natural."}, headers=h_admin)
@@ -293,7 +290,7 @@ def test_admin_gerencia_categorias(
     # Cliente lê pela rota aberta, mas não administra.
     assert cliente.get("/api/v1/categorias", headers=h_ana).json()["total"] == 2
     for resposta in (
-        cliente.get(URL_CAT, headers=h_ana),
+        cliente.get(caminho, headers=h_ana),
         cliente.post(URL_CAT, json=dados, headers=h_ana),
         cliente.delete(caminho, headers=h_ana),
     ):
@@ -392,7 +389,9 @@ def test_equipamento_apagado_por_outra_requisicao_da_404(
 
 
 def test_categoria_ligada_no_meio_da_exclusao_da_409(
-    engine: Engine, confirmados: tuple[Usuario, Residencia, Categoria]
+    engine: Engine,
+    confirmados: tuple[Usuario, Residencia, Categoria],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dona, residencia, categoria = confirmados
     with Session(engine) as primeira, Session(engine) as segunda:
@@ -402,14 +401,16 @@ def test_categoria_ligada_no_meio_da_exclusao_da_409(
         assert solicitante is not None
         ServicoEquipamentos(segunda).criar(solicitante, residencia.id, _dados(categoria))
         # Simula a corrida: a checagem de uso já passou antes do equipamento existir.
-        servico._em_uso = lambda categoria_id: False  # type: ignore[method-assign]
-        with pytest.raises(Conflito):
-            servico.excluir(categoria.id)
-        with pytest.raises(Conflito):
-            servico.atualizar(categoria.id, CategoriaAtualizacao(recurso=Recurso.AGUA))
-    with Session(engine) as limpeza:
-        limpeza.execute(delete(Equipamento).where(Equipamento.categoria_id == categoria.id))
-        limpeza.commit()
+        monkeypatch.setattr(servico, "_em_uso", lambda categoria_id: False)
+        try:
+            with pytest.raises(Conflito, match="excluída"):
+                servico.excluir(categoria.id)
+            with pytest.raises(Conflito, match="trocar de recurso"):
+                servico.atualizar(categoria.id, CategoriaAtualizacao(recurso=Recurso.AGUA))
+        finally:
+            with Session(engine) as limpeza:
+                limpeza.execute(delete(Equipamento).where(Equipamento.categoria_id == categoria.id))
+                limpeza.commit()
 
 
 def test_categoria_apagada_por_outra_requisicao_da_404(
@@ -423,3 +424,128 @@ def test_categoria_apagada_por_outra_requisicao_da_404(
         segunda.commit()
         with pytest.raises(NaoEncontrado):
             servico.atualizar(categoria.id, CategoriaAtualizacao(nome="Outra"))
+
+
+# ---------- revisão do PR #151 ----------
+def test_patch_que_derruba_o_consumo_abaixo_da_economia_explica_o_que_fazer(
+    cliente: TestClient, h_ana: dict[str, str], cat_energia: Categoria
+) -> None:
+    url = _url(_nova(cliente, h_ana)["id"])
+    caminho = f"{url}/{cliente.post(url, json=_tv(cat_energia), headers=h_ana).json()['id']}"
+    resposta = cliente.patch(caminho, json={"horas_uso_diario": "1"}, headers=h_ana)
+    assert resposta.status_code == 422
+    erro = resposta.json()["erros"][0]
+    assert erro["campo"] == "economia_potencial"
+    assert "envie uma economia menor junto" in erro["mensagem"]
+    junto = cliente.patch(
+        caminho, json={"horas_uso_diario": "1", "economia_potencial": "0.1"}, headers=h_ana
+    )
+    assert junto.status_code == 200
+    assert Decimal(junto.json()["consumo_diario_estimado"]) == Decimal("0.12")
+
+
+def test_troca_de_recurso_sem_categoria_ou_com_a_medida_antiga_e_recusada(
+    cliente: TestClient, h_ana: dict[str, str], cat_energia: Categoria, cat_agua: Categoria
+) -> None:
+    url = _url(_nova(cliente, h_ana)["id"])
+    caminho = f"{url}/{cliente.post(url, json=_tv(cat_energia), headers=h_ana).json()['id']}"
+    sem_categoria = cliente.patch(
+        caminho, json={"recurso": "agua", "vazao_litros_min": "6"}, headers=h_ana
+    )
+    assert sem_categoria.status_code == 422
+    erro = sem_categoria.json()["erros"][0]
+    assert erro["campo"] == "categoria_id"
+    assert "trocar o recurso" in erro["mensagem"]
+
+    com_medida_antiga = cliente.patch(
+        caminho,
+        json={
+            "recurso": "agua",
+            "categoria_id": str(cat_agua.id),
+            "vazao_litros_min": "6",
+            "potencia_kw": "0.12",
+        },
+        headers=h_ana,
+    )
+    assert com_medida_antiga.status_code == 422
+    assert _campos(com_medida_antiga) == ["potencia_kw"]
+
+
+def test_vazao_maxima_o_dia_inteiro_cabe_na_coluna(
+    cliente: TestClient, h_ana: dict[str, str], cat_agua: Categoria
+) -> None:
+    url = _url(_nova(cliente, h_ana)["id"])
+    maximo = _chuveiro(cat_agua, vazao_litros_min="999999.9999", horas_uso_diario="24")
+    resposta = cliente.post(url, json=maximo, headers=h_ana)
+    assert resposta.status_code == 201, resposta.text
+    assert Decimal(resposta.json()["consumo_diario_estimado"]) == Decimal("1439999999.8560")
+    acima = _chuveiro(cat_agua, vazao_litros_min="1000000")
+    assert _campos(cliente.post(url, json=acima, headers=h_ana)) == ["vazao_litros_min"]
+
+
+def test_equipamento_pelo_caminho_de_outra_residencia_da_mesma_dona_da_404(
+    cliente: TestClient, h_ana: dict[str, str], cat_energia: Categoria
+) -> None:
+    url_a = _url(_nova(cliente, h_ana, nome="Casa A")["id"])
+    url_b = _url(_nova(cliente, h_ana, nome="Casa B")["id"])
+    equipamento_id = cliente.post(url_a, json=_tv(cat_energia), headers=h_ana).json()["id"]
+    errado = f"{url_b}/{equipamento_id}"
+    assert cliente.get(errado, headers=h_ana).status_code == 404
+    assert cliente.patch(errado, json={"nome": "Outro"}, headers=h_ana).status_code == 404
+    assert cliente.delete(errado, headers=h_ana).status_code == 404
+    assert cliente.get(f"{url_a}/{equipamento_id}", headers=h_ana).status_code == 200
+
+
+def test_removido_some_da_listagem_e_do_total(
+    cliente: TestClient, h_ana: dict[str, str], cat_energia: Categoria
+) -> None:
+    url = _url(_nova(cliente, h_ana)["id"])
+    ids = [cliente.post(url, json=_tv(cat_energia), headers=h_ana).json()["id"] for _ in range(3)]
+    assert cliente.delete(f"{url}/{ids[1]}", headers=h_ana).status_code == 204
+    lista = cliente.get(url, headers=h_ana).json()
+    assert lista["total"] == 2
+    assert {e["id"] for e in lista["itens"]} == {ids[0], ids[2]}
+
+
+def test_cliente_filtra_categorias_por_recurso(
+    cliente: TestClient, h_ana: dict[str, str], cat_energia: Categoria, cat_agua: Categoria
+) -> None:
+    resposta = cliente.get(URL_CAT_LEITURA, params={"recurso": "agua"}, headers=h_ana)
+    assert resposta.status_code == 200
+    assert [c["id"] for c in resposta.json()["itens"]] == [str(cat_agua.id)]
+
+
+def test_patch_em_equipamento_removido_por_outra_requisicao_da_404(
+    engine: Engine, confirmados: tuple[Usuario, Residencia, Categoria]
+) -> None:
+    """O FOR UPDATE relê a linha: a versão em memória (sem `removido_em`) não vale."""
+    dona, residencia, categoria = confirmados
+    with Session(engine) as primeira, Session(engine) as segunda:
+        solicitante = primeira.get(Usuario, dona.id)
+        outra = segunda.get(Usuario, dona.id)
+        assert solicitante is not None and outra is not None
+        servico = ServicoEquipamentos(primeira)
+        equipamento = servico.criar(solicitante, residencia.id, _dados(categoria))
+        servico.obter(solicitante, residencia.id, equipamento.id)  # fica no identity map
+        ServicoEquipamentos(segunda).excluir(outra, residencia.id, equipamento.id)
+        with pytest.raises(NaoEncontrado, match="Equipamento não encontrado"):
+            servico.atualizar(
+                solicitante, residencia.id, equipamento.id, EquipamentoAtualizacao(nome="Outro")
+            )
+
+
+def test_outras_violacoes_de_integridade_nao_viram_conflito(
+    sessao: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Só as constraints conhecidas são traduzidas; o resto sobe como bug (500)."""
+
+    def falhar() -> None:
+        raise IntegrityError("x", {}, Exception("outra"))
+
+    servico = ServicoCategorias(sessao)
+    monkeypatch.setattr(sessao, "commit", falhar)
+    with pytest.raises(IntegrityError):
+        servico._confirmar()
+    servico_eq = ServicoEquipamentos(sessao)
+    with pytest.raises(IntegrityError):
+        servico_eq._confirmar()

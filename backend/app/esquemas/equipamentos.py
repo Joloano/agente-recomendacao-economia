@@ -70,7 +70,10 @@ class EquipamentoCriacao(BaseModel):
     impacto_conforto_1a5: Escala
     flexibilidade_1a5: Escala
     esforco_1a5: Escala
-    economia_potencial: Economia
+    economia_potencial: Economia = Field(
+        description="Economia possível por dia, na unidade do consumo: kWh/dia (energia) ou "
+        "L/dia (água); no máximo o consumo diário estimado"
+    )
 
 
 class EquipamentoAtualizacao(AtualizacaoParcial):
@@ -109,6 +112,8 @@ class EquipamentoSaida(BaseModel):
     impacto_conforto_1a5: int
     flexibilidade_1a5: int
     esforco_1a5: int
-    economia_potencial: Decimal
+    economia_potencial: Decimal = Field(
+        description="Economia possível por dia, na unidade do consumo: kWh/dia ou L/dia"
+    )
     criado_em: datetime
     atualizado_em: datetime

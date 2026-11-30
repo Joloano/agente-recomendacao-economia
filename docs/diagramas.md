@@ -143,7 +143,7 @@ por no máximo a janela do limite, um HMAC do e-mail ou do IP de cada tentativa 
   antigas continuam apontando para ele. O acesso é o da residência (cliente só as suas; admin todas).
 - `consumo_diario_estimado` é calculado no backend (`app/agente/consumo.py`): energia
   `potencia_kw × horas` (kWh/dia); água `vazao_litros_min × 60 × horas` (litros/dia). A economia
-  potencial não pode passar do consumo. Ao trocar de recurso no PATCH, a medida antiga é limpa.
+  potencial não pode passar do consumo. Ao trocar de recurso no PATCH, a medida antiga é limpa e a `categoria_id` do novo recurso é obrigatória.
 - Categoria (`/api/v1/admin/categorias`, só admin; leitura em `/api/v1/categorias`) usada por
   qualquer equipamento, mesmo removido, não pode ser excluída nem trocar de recurso (409).
 

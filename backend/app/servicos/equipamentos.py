@@ -22,6 +22,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.agente.consumo import consumo_diario_estimado
 from app.agente.dominio import Recurso
+from app.core.banco import nome_constraint
 from app.core.erros import CampoRecusado, NaoEncontrado
 from app.esquemas.equipamentos import EquipamentoAtualizacao, EquipamentoCriacao
 from app.esquemas.paginacao import ParametrosPagina
@@ -29,8 +30,15 @@ from app.modelos import Categoria, Equipamento, Residencia, Usuario
 from app.servicos.residencias import MENSAGEM_NAO_ENCONTRADA as RESIDENCIA_NAO_ENCONTRADA
 from app.servicos.residencias import ServicoResidencias
 
-MENSAGEM_NAO_ENCONTRADO = "Equipamento não encontrado(a)."
+MENSAGEM_NAO_ENCONTRADO = "Equipamento não encontrado."
 MENSAGEM_CATEGORIA_INVALIDA = "A categoria não existe ou é de outro recurso."
+MENSAGEM_TROCA_SEM_CATEGORIA = "Ao trocar o recurso, envie também uma categoria_id do novo recurso."
+MENSAGEM_ECONOMIA_MAIOR = "A economia potencial não pode ser maior que o consumo diário estimado."
+MENSAGEM_CONSUMO_ABAIXO = (
+    "O novo consumo ficou abaixo da economia cadastrada; envie uma economia menor junto."
+)
+FK_CATEGORIA = "fk_equipamento_categoria_mesmo_recurso"
+FK_RESIDENCIA = "fk_equipamento_residencia_id_residencia"
 MEDIDA = {Recurso.ENERGIA: "potencia_kw", Recurso.AGUA: "vazao_litros_min"}
 NOME_RECURSO = {Recurso.ENERGIA: "Energia", Recurso.AGUA: "Água"}
 
@@ -68,16 +76,24 @@ class ServicoEquipamentos:
         return itens, total
 
     def obter(
-        self, solicitante: Usuario, residencia_id: uuid.UUID, equipamento_id: uuid.UUID
+        self,
+        solicitante: Usuario,
+        residencia_id: uuid.UUID,
+        equipamento_id: uuid.UUID,
+        *,
+        para_alterar: bool = False,
     ) -> Equipamento:
+        """`para_alterar` trava a linha (FOR UPDATE) e relê do banco: um PATCH/DELETE que
+        espera outro DELETE concorrente vê o `removido_em` gravado e responde 404."""
         self._residencia(solicitante, residencia_id)
-        equipamento = self._sessao.scalar(
-            select(Equipamento).where(
-                Equipamento.id == equipamento_id,
-                Equipamento.residencia_id == residencia_id,
-                Equipamento.removido_em.is_(None),
-            )
+        consulta = select(Equipamento).where(
+            Equipamento.id == equipamento_id,
+            Equipamento.residencia_id == residencia_id,
+            Equipamento.removido_em.is_(None),
         )
+        if para_alterar:
+            consulta = consulta.with_for_update().execution_options(populate_existing=True)
+        equipamento = self._sessao.scalar(consulta)
         if equipamento is None:
             raise NaoEncontrado(MENSAGEM_NAO_ENCONTRADO)
         return equipamento
@@ -94,7 +110,7 @@ class ServicoEquipamentos:
             **estado,
         )
         self._sessao.add(equipamento)
-        self._confirmar(residencia_id)
+        self._confirmar()
         self._sessao.refresh(equipamento)
         return equipamento
 
@@ -105,20 +121,22 @@ class ServicoEquipamentos:
         equipamento_id: uuid.UUID,
         dados: EquipamentoAtualizacao,
     ) -> Equipamento:
-        equipamento = self.obter(solicitante, residencia_id, equipamento_id)
+        equipamento = self.obter(solicitante, residencia_id, equipamento_id, para_alterar=True)
         mudancas = dados.model_dump(exclude_unset=True)
         novo_recurso = mudancas.get("recurso", equipamento.recurso)
         if novo_recurso != equipamento.recurso:
+            if "categoria_id" not in mudancas:
+                raise CampoRecusado("categoria_id", MENSAGEM_TROCA_SEM_CATEGORIA)
             # Ao trocar de recurso, a medida antiga cai sozinha se não foi enviada.
             mudancas.setdefault(MEDIDA[equipamento.recurso], None)
         estado = {
             campo: getattr(equipamento, campo) for campo in EquipamentoCriacao.model_fields
         } | mudancas
-        self._validar(estado)
+        self._validar(estado, economia_enviada="economia_potencial" in mudancas)
         for campo, valor in mudancas.items():
             setattr(equipamento, campo, valor)
         equipamento.consumo_diario_estimado = self._consumo(estado)
-        self._confirmar(residencia_id)
+        self._confirmar()
         self._sessao.refresh(equipamento)
         return equipamento
 
@@ -126,24 +144,22 @@ class ServicoEquipamentos:
         self, solicitante: Usuario, residencia_id: uuid.UUID, equipamento_id: uuid.UUID
     ) -> None:
         """Exclusão lógica: preserva recomendações e simulações que citam o equipamento."""
-        equipamento = self.obter(solicitante, residencia_id, equipamento_id)
+        equipamento = self.obter(solicitante, residencia_id, equipamento_id, para_alterar=True)
         equipamento.removido_em = datetime.now(UTC)
-        self._confirmar(residencia_id)
+        self._confirmar()
 
     # ---------- apoio ----------
     def _residencia(self, solicitante: Usuario, residencia_id: uuid.UUID) -> Residencia:
         return ServicoResidencias(self._sessao).obter(solicitante, residencia_id)
 
-    def _validar(self, estado: dict[str, Any]) -> None:
+    def _validar(self, estado: dict[str, Any], *, economia_enviada: bool = True) -> None:
         validar_estado(estado)
         categoria = self._sessao.get(Categoria, estado["categoria_id"])
         if categoria is None or categoria.recurso is not estado["recurso"]:
             raise CampoRecusado("categoria_id", MENSAGEM_CATEGORIA_INVALIDA)
         if estado["economia_potencial"] > self._consumo(estado):
-            raise CampoRecusado(
-                "economia_potencial",
-                "A economia potencial não pode ser maior que o consumo diário estimado.",
-            )
+            mensagem = MENSAGEM_ECONOMIA_MAIOR if economia_enviada else MENSAGEM_CONSUMO_ABAIXO
+            raise CampoRecusado("economia_potencial", mensagem)
 
     @staticmethod
     def _consumo(estado: dict[str, Any]) -> Decimal:
@@ -154,12 +170,13 @@ class ServicoEquipamentos:
             vazao_litros_min=estado.get("vazao_litros_min"),
         )
 
-    def _confirmar(self, residencia_id: uuid.UUID) -> None:
+    def _confirmar(self) -> None:
         """Converte corridas com outras requisições em 404/422 (nunca 500).
 
         - StaleDataError: o equipamento (ou a residência, em cascata) sumiu → 404.
-        - IntegrityError: a residência foi excluída (404) ou a categoria foi apagada ou
-          trocou de recurso entre a checagem e o commit (422 em `categoria_id`).
+        - IntegrityError, pela constraint: FK da residência (excluída) → 404; FK composta
+          da categoria (apagada ou trocou de recurso no meio) → 422 em `categoria_id`.
+          Qualquer outra violação é bug e sobe (500).
         """
         try:
             self._sessao.commit()
@@ -168,6 +185,9 @@ class ServicoEquipamentos:
             raise NaoEncontrado(MENSAGEM_NAO_ENCONTRADO) from erro
         except IntegrityError as erro:
             self._sessao.rollback()
-            if self._sessao.get(Residencia, residencia_id) is None:
+            constraint = nome_constraint(erro)
+            if constraint == FK_RESIDENCIA:
                 raise NaoEncontrado(RESIDENCIA_NAO_ENCONTRADA) from erro
-            raise CampoRecusado("categoria_id", MENSAGEM_CATEGORIA_INVALIDA) from erro
+            if constraint == FK_CATEGORIA:
+                raise CampoRecusado("categoria_id", MENSAGEM_CATEGORIA_INVALIDA) from erro
+            raise
