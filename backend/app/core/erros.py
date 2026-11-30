@@ -25,6 +25,10 @@ class ErroDominio(Exception):
     def cabecalhos_resposta(self) -> Mapping[str, str] | None:
         return self.cabecalhos
 
+    def extras(self) -> dict[str, Any]:
+        """Membros extras do problema (RFC 7807, seção 3.2)."""
+        return {}
+
 
 class NaoEncontrado(ErroDominio):
     status = HTTPStatus.NOT_FOUND
@@ -53,6 +57,18 @@ class TokenRecusado(NaoAutenticado):
 
 class DadosRecusados(ErroDominio):
     status = HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+class CampoRecusado(DadosRecusados):
+    """422 no mesmo formato da validação do Pydantic: `erros=[{campo, mensagem}]`."""
+
+    def __init__(self, campo: str, mensagem: str) -> None:
+        super().__init__("Dados inválidos.")
+        self.campo = campo
+        self.mensagem = mensagem
+
+    def extras(self) -> dict[str, Any]:
+        return {"erros": [{"campo": self.campo, "mensagem": self.mensagem}]}
 
 
 def problema(
@@ -103,7 +119,9 @@ async def _tratar_http(request: Request, exc: Exception) -> JSONResponse:
 async def _tratar_dominio(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, ErroDominio):  # pragma: no cover
         raise exc
-    return problema(request, exc.status, exc.detalhe, headers=exc.cabecalhos_resposta())
+    return problema(
+        request, exc.status, exc.detalhe, headers=exc.cabecalhos_resposta(), **exc.extras()
+    )
 
 
 def registrar_tratadores(app: FastAPI) -> None:

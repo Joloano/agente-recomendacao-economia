@@ -22,6 +22,12 @@ SENHA = "uma senha bem longa"
 ERRADA = "senha errada demais"
 
 
+@pytest.fixture(autouse=True)
+def _sem_limpeza_aleatoria(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A faxina aleatória do `reservar` apagaria linhas que os testes contam; aqui é explícita."""
+    monkeypatch.setattr("app.servicos.limite.CHANCE_LIMPEZA", 0.0)
+
+
 @pytest.fixture
 def cliente(sessao: Session) -> Iterator[TestClient]:
     app: FastAPI = criar_app(CONFIG)

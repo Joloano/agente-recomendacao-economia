@@ -45,8 +45,8 @@ erDiagram
         int numero_moradores "> 0"
         decimal meta_energia_kwh_dia
         decimal meta_agua_litros_dia
-        decimal tarifa_energia_rs_kwh
-        decimal tarifa_agua_rs_m3
+        decimal tarifa_energia_rs_kwh "> 0"
+        decimal tarifa_agua_rs_m3 "> 0"
         string perfil_morador "opcional"
     }
     PREFERENCIA {
@@ -127,6 +127,10 @@ por no máximo a janela do limite, um HMAC do e-mail ou do IP de cada tentativa 
   o equipamento pertencem à mesma residência.
 - Equipamento com recomendações não pode ser apagado; use `removido_em`. A FK é adiável, então a
   cascata que apaga a residência inteira funciona e a recusa acontece ao confirmar a transação.
+- Tarifas de energia (R$/kWh) e de água (R$/m³) são estritamente positivas; metas são ≥ 0.
+- `DELETE /api/v1/residencias/{id}` é exclusão definitiva: o banco apaga em cascata a preferência,
+  os equipamentos (inclusive os com `removido_em`), as simulações, as recomendações e os feedbacks
+  da residência. Não há soft delete de residência: o histórico só faz sentido junto da casa.
 - Excluir o usuário dono apaga as residências e todo o histórico delas (direito de eliminação). Se a
   conta de quem respondeu um feedback for excluída, o feedback fica com `usuario_id` nulo.
 - A posição é única por simulação; a constraint é adiável, para a reordenação trocar posições na

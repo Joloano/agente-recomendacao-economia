@@ -6,9 +6,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Alterado
+- Tarifas da residência passam a exigir valor maior que zero (CHECK `tarifas_positivas`, migração Alembic).
 - Repositório reorganizado em monorepo: `backend/`, `frontend/`, `docs/` e `legado/` (agente de terminal original, agora executável de qualquer pasta).
 
 ### Adicionado
+- API de residências (`/api/v1/residencias`): CRUD com metas de energia (kWh/dia) e água (litros/dia) e tarifas (R$/kWh, R$/m³) em `Decimal`; cliente só vê e altera as suas (alheias respondem 404), admin vê todas com filtro por dono e paginação; `PUT /residencias/{id}/preferencias` com os 4 pesos (0 a 1, soma 1 com tolerância 0,001, 422 com mensagem clara); exclusão apaga em cascata equipamentos, simulações e histórico.
 - Login, cadastro e perfil no Angular: sessão JWT no `sessionStorage` (restaurada via `/auth/eu` e encerrada ao expirar), interceptor que envia o token e volta ao login com `returnUrl` em 401, guards `autenticado` e `admin`, troca de nome/e-mail (com e-mail pendente e reenvio da confirmação) e de senha (que substitui o token), e botão Sair no layout.
 - Verificação de e-mail, troca de e-mail pendente até a confirmação (com aviso ao endereço atual) e recuperação de senha com tokens de uso único presos ao endereço (só o hash no banco, link com `#token`), processada em segundo plano; versão das credenciais que derruba as sessões ao trocar senha ou e-mail; avisos por e-mail e limites de pedidos.
 - Telas abertas de conta no Angular: confirmar e-mail, esqueci a senha e criar nova senha, com o token lido do fragmento do link e removido da barra de endereço e do histórico.
