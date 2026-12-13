@@ -7,6 +7,7 @@ from app.api.v1.rotas import (
     equipamentos,
     residencias,
     saude,
+    simulacoes,
     usuarios,
 )
 
@@ -20,3 +21,6 @@ router.include_router(residencias.router)
 router.include_router(equipamentos.router)
 router.include_router(categorias.leitura)
 router.include_router(categorias.admin)
+router.include_router(simulacoes.por_residencia)
+router.include_router(simulacoes.simulacoes)
+router.include_router(simulacoes.recomendacoes)
