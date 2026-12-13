@@ -26,6 +26,7 @@ services:
       - --forwarded-allow-ips=${SUBREDE_INTERNA:-172.29.213.0/24}
     volumes:
       - ./backend/app:/app/app:ro
+      - ./dados:/app/dados:ro
     environment:
       AMBIENTE: ${AMBIENTE:-dev}
       SMTP_HOST: mailpit
