@@ -62,6 +62,7 @@ erDiagram
         string nome "UK com recurso"
         enum recurso "energia | agua"
         string descricao_acao
+        timestamp arquivada_em "nulo enquanto ativa"
     }
     EQUIPAMENTO {
         uuid id PK

@@ -53,6 +53,7 @@ export interface Categoria {
   nome: string;
   recurso: Recurso;
   descricao_acao: string;
+  arquivada_em?: string | null;
   criado_em: string;
   atualizado_em: string;
 }

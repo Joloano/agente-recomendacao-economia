@@ -33,6 +33,7 @@ class Categoria(ComId, ComDatas, Base):
     nome: Mapped[str] = mapped_column(String(60))
     recurso: Mapped[Recurso] = mapped_column(tipo_enum(Recurso, "recurso"))
     descricao_acao: Mapped[str] = mapped_column(String(500))
+    arquivada_em: Mapped[datetime | None] = mapped_column(default=None)
 
 
 class Equipamento(ComId, ComDatas, Base):

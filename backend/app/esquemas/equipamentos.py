@@ -48,6 +48,7 @@ class CategoriaSaida(BaseModel):
     nome: str
     recurso: Recurso
     descricao_acao: str
+    arquivada_em: datetime | None = None
     criado_em: datetime
     atualizado_em: datetime
 

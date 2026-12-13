@@ -142,7 +142,10 @@ describe('AdminCategorias', () => {
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http
-      .expectOne((r) => r.url === '/api/v1/categorias')
+      .expectOne(
+        (r) =>
+          r.url === '/api/v1/admin/categorias' && r.params.get('incluir_arquivadas') === 'false',
+      )
       .flush({ itens: [CAT], total: 1, pagina: 1, tamanho: 100, paginas: 1 });
     fixture.detectChanges();
 
@@ -164,6 +167,22 @@ describe('AdminCategorias', () => {
     expect(del.request.method).toBe('DELETE');
     del.flush(null, { status: 204, statusText: 'No Content' });
     expect(fixture.componentInstance.categorias().length).toBe(1);
+
+    fixture.componentInstance.alternarArquivadas();
+    const arquivada = { ...CAT, id: 'cat-3', nome: 'antiga', arquivada_em: '2026-02-01T00:00:00Z' };
+    http
+      .expectOne(
+        (r) =>
+          r.url === '/api/v1/admin/categorias' && r.params.get('incluir_arquivadas') === 'true',
+      )
+      .flush({ itens: [arquivada], total: 1, pagina: 1, tamanho: 100, paginas: 1 });
+    expect(texto(fixture)).toContain('Arquivada');
+
+    fixture.componentInstance.desarquivar(arquivada);
+    const desarq = http.expectOne('/api/v1/admin/categorias/cat-3/desarquivar');
+    expect(desarq.request.method).toBe('POST');
+    desarq.flush({ ...arquivada, arquivada_em: null });
+    expect(texto(fixture)).toContain('desarquivada');
   });
 });
 

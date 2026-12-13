@@ -1,13 +1,15 @@
 """Casos de uso das categorias de ação (só admin; leitura liberada a quem está logado).
 
 Categoria em uso (por qualquer equipamento, inclusive os removidos com `removido_em`, que
-seguem no histórico) não pode ser apagada nem trocar de recurso: responde 409.
+seguem no histórico) não pode trocar de recurso (409), e ao ser excluída via DELETE
+passa a ser arquivada (`arquivada_em`) em vez de apagada fisicamente.
 """
 
 import uuid
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
@@ -32,9 +34,17 @@ class ServicoCategorias:
         self._sessao = sessao
 
     def listar(
-        self, pagina: ParametrosPagina, recurso: Recurso | None = None
+        self,
+        pagina: ParametrosPagina,
+        recurso: Recurso | None = None,
+        *,
+        incluir_arquivadas: bool = False,
     ) -> tuple[Sequence[Categoria], int]:
-        filtros = [] if recurso is None else [Categoria.recurso == recurso]
+        filtros: list[ColumnElement[bool]] = []
+        if not incluir_arquivadas:
+            filtros.append(Categoria.arquivada_em.is_(None))
+        if recurso is not None:
+            filtros.append(Categoria.recurso == recurso)
         total = (
             self._sessao.scalar(select(func.count()).select_from(Categoria).where(*filtros)) or 0
         )
@@ -77,10 +87,33 @@ class ServicoCategorias:
     def excluir(self, categoria_id: uuid.UUID) -> None:
         categoria = self.obter(categoria_id)
         if self._em_uso(categoria.id):
-            raise Conflito(MENSAGEM_EM_USO)
+            self._arquivar(categoria)
+            return
         self._sessao.delete(categoria)
-        # Corrida: um equipamento passou a usá-la entre a checagem e o DELETE (FK violada).
-        self._confirmar()
+        try:
+            self._sessao.commit()
+        except IntegrityError as erro:
+            self._sessao.rollback()
+            if nome_constraint(erro) == FK_EQUIPAMENTO:
+                self._arquivar(self.obter(categoria_id))
+                return
+            raise
+        except StaleDataError as erro:
+            self._sessao.rollback()
+            raise NaoEncontrado(MENSAGEM_NAO_ENCONTRADA) from erro
+
+    def _arquivar(self, categoria: Categoria) -> None:
+        if categoria.arquivada_em is None:
+            categoria.arquivada_em = datetime.now(UTC)
+            self._confirmar()
+
+    def desarquivar(self, categoria_id: uuid.UUID) -> Categoria:
+        categoria = self.obter(categoria_id)
+        if categoria.arquivada_em is not None:
+            categoria.arquivada_em = None
+            self._confirmar()
+            self._sessao.refresh(categoria)
+        return categoria
 
     def _em_uso(self, categoria_id: uuid.UUID) -> bool:
         return bool(

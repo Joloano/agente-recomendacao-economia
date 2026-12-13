@@ -132,7 +132,11 @@ class ServicoEquipamentos:
         estado = {
             campo: getattr(equipamento, campo) for campo in EquipamentoCriacao.model_fields
         } | mudancas
-        self._validar(estado, economia_enviada="economia_potencial" in mudancas)
+        self._validar(
+            estado,
+            economia_enviada="economia_potencial" in mudancas,
+            categoria_atual_id=equipamento.categoria_id,
+        )
         for campo, valor in mudancas.items():
             setattr(equipamento, campo, valor)
         equipamento.consumo_diario_estimado = self._consumo(estado)
@@ -152,10 +156,18 @@ class ServicoEquipamentos:
     def _residencia(self, solicitante: Usuario, residencia_id: uuid.UUID) -> Residencia:
         return ServicoResidencias(self._sessao).obter(solicitante, residencia_id)
 
-    def _validar(self, estado: dict[str, Any], *, economia_enviada: bool = True) -> None:
+    def _validar(
+        self,
+        estado: dict[str, Any],
+        *,
+        economia_enviada: bool = True,
+        categoria_atual_id: uuid.UUID | None = None,
+    ) -> None:
         validar_estado(estado)
         categoria = self._sessao.get(Categoria, estado["categoria_id"])
         if categoria is None or categoria.recurso is not estado["recurso"]:
+            raise CampoRecusado("categoria_id", MENSAGEM_CATEGORIA_INVALIDA)
+        if categoria.arquivada_em is not None and categoria.id != categoria_atual_id:
             raise CampoRecusado("categoria_id", MENSAGEM_CATEGORIA_INVALIDA)
         if estado["economia_potencial"] > self._consumo(estado):
             mensagem = MENSAGEM_ECONOMIA_MAIOR if economia_enviada else MENSAGEM_CONSUMO_ABAIXO
