@@ -1,0 +1,61 @@
+residencia_id,numero_moradores,meta_consumo_diario_litros,tarifa_base_rs_m3,perfil_morador,peso_economia,peso_conforto,peso_flexibilidade,peso_baixo_esforco,equipamento_id,equipamento,categoria,vazao_litros_min,horas_uso_diario,consumo_diario_estimado_litros,reducao_uso,essencialidade,impacto_conforto_1a5,flexibilidade_reducao_uso_1a5,esforco_1a5,economia_potencial_reducao_litros
+R01,4,480.0,7.20,economia,0.55,0.15,0.2,0.1,A01,Descarga sanitária,banheiro,6.0,0.40,144.0,False,essencial,5,1,1,0.0
+R01,4,480.0,7.20,economia,0.55,0.15,0.2,0.1,A02,Chuveiro,banho,9.0,0.45,243.0,True,importante,3,3,2,65.0
+R01,4,480.0,7.20,economia,0.55,0.15,0.2,0.1,A03,Torneira do lavatório,banheiro,5.0,0.20,60.0,True,importante,1,4,1,20.0
+R01,4,480.0,7.20,economia,0.55,0.15,0.2,0.1,A04,Torneira da pia,cozinha,6.0,0.30,108.0,True,importante,2,4,2,35.0
+R01,4,480.0,7.20,economia,0.55,0.15,0.2,0.1,A05,Máquina de lavar roupas,lavanderia,8.0,0.25,120.0,True,importante,2,3,2,30.0
+R01,4,480.0,7.20,economia,0.55,0.15,0.2,0.1,A06,Mangueira de quintal,jardim,12.0,0.15,108.0,True,nao_essencial,1,5,1,55.0
+R02,3,380.0,7.50,conforto,0.2,0.5,0.1,0.2,A01,Descarga sanitária,banheiro,6.0,0.30,108.0,False,essencial,5,1,1,0.0
+R02,3,380.0,7.50,conforto,0.2,0.5,0.1,0.2,A02,Chuveiro,banho,9.0,0.40,216.0,True,importante,3,3,2,50.0
+R02,3,380.0,7.50,conforto,0.2,0.5,0.1,0.2,A03,Torneira do lavatório,banheiro,5.0,0.18,54.0,True,importante,1,4,1,18.0
+R02,3,380.0,7.50,conforto,0.2,0.5,0.1,0.2,A04,Torneira da pia,cozinha,6.0,0.25,90.0,True,importante,2,4,2,28.0
+R02,3,380.0,7.50,conforto,0.2,0.5,0.1,0.2,A05,Máquina de lavar roupas,lavanderia,8.0,0.20,96.0,True,importante,2,3,2,24.0
+R02,3,380.0,7.50,conforto,0.2,0.5,0.1,0.2,A06,Irrigação do jardim,jardim,10.0,0.15,90.0,True,nao_essencial,1,5,1,45.0
+R03,4,500.0,7.40,equilibrio,0.35,0.3,0.2,0.15,A01,Descarga sanitária,banheiro,6.0,0.42,151.2,False,essencial,5,1,1,0.0
+R03,4,500.0,7.40,equilibrio,0.35,0.3,0.2,0.15,A02,Chuveiro,banho,9.5,0.45,256.5,True,importante,3,3,2,68.0
+R03,4,500.0,7.40,equilibrio,0.35,0.3,0.2,0.15,A03,Torneira do lavatório,banheiro,5.0,0.22,66.0,True,importante,1,4,1,22.0
+R03,4,500.0,7.40,equilibrio,0.35,0.3,0.2,0.15,A04,Torneira da pia,cozinha,6.0,0.32,115.2,True,importante,2,4,2,38.0
+R03,4,500.0,7.40,equilibrio,0.35,0.3,0.2,0.15,A05,Máquina de lavar roupas,lavanderia,8.0,0.26,124.8,True,importante,2,3,2,32.0
+R03,4,500.0,7.40,equilibrio,0.35,0.3,0.2,0.15,A06,Mangueira de quintal,jardim,12.0,0.18,129.6,True,nao_essencial,1,5,1,65.0
+R04,1,160.0,6.90,flexibilidade,0.4,0.2,0.3,0.1,A01,Descarga sanitária,banheiro,6.0,0.12,43.2,False,essencial,5,1,1,0.0
+R04,1,160.0,6.90,flexibilidade,0.4,0.2,0.3,0.1,A02,Chuveiro,banho,8.5,0.18,91.8,True,importante,3,3,2,25.0
+R04,1,160.0,6.90,flexibilidade,0.4,0.2,0.3,0.1,A03,Torneira do lavatório,banheiro,5.0,0.08,24.0,True,importante,1,4,1,8.0
+R04,1,160.0,6.90,flexibilidade,0.4,0.2,0.3,0.1,A04,Torneira da pia,cozinha,6.0,0.12,43.2,True,importante,2,4,2,14.0
+R04,1,160.0,6.90,flexibilidade,0.4,0.2,0.3,0.1,A05,Máquina de lavar roupas,lavanderia,8.0,0.10,48.0,True,importante,2,3,2,12.0
+R04,1,160.0,6.90,flexibilidade,0.4,0.2,0.3,0.1,A06,Irrigação de vasos,jardim,6.0,0.08,28.8,True,nao_essencial,1,5,1,15.0
+R05,4,490.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A01,Descarga sanitária,banheiro,6.0,0.40,144.0,False,essencial,5,1,1,0.0
+R05,4,490.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A02,Chuveiro,banho,9.0,0.48,259.2,True,importante,3,3,2,70.0
+R05,4,490.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A03,Torneira do lavatório,banheiro,5.0,0.20,60.0,True,importante,1,4,1,20.0
+R05,4,490.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A04,Torneira da pia,cozinha,6.0,0.28,100.8,True,importante,2,4,2,32.0
+R05,4,490.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A05,Máquina de lavar roupas,lavanderia,8.0,0.24,115.2,True,importante,2,3,2,28.0
+R05,4,490.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A06,Mangueira de quintal,jardim,12.0,0.12,86.4,True,nao_essencial,1,5,1,45.0
+R06,3,390.0,7.80,economia,0.55,0.15,0.2,0.1,A01,Descarga sanitária,banheiro,6.0,0.32,115.2,False,essencial,5,1,1,0.0
+R06,3,390.0,7.80,economia,0.55,0.15,0.2,0.1,A02,Chuveiro,banho,9.0,0.38,205.2,True,importante,3,3,2,55.0
+R06,3,390.0,7.80,economia,0.55,0.15,0.2,0.1,A03,Torneira do lavatório,banheiro,5.0,0.16,48.0,True,importante,1,4,1,16.0
+R06,3,390.0,7.80,economia,0.55,0.15,0.2,0.1,A04,Torneira da pia,cozinha,6.0,0.26,93.6,True,importante,2,4,2,30.0
+R06,3,390.0,7.80,economia,0.55,0.15,0.2,0.1,A05,Máquina de lavar roupas,lavanderia,8.0,0.22,105.6,True,importante,2,3,2,26.0
+R06,3,390.0,7.80,economia,0.55,0.15,0.2,0.1,A06,Irrigação do jardim,jardim,10.0,0.16,96.0,True,nao_essencial,1,5,1,48.0
+R07,1,170.0,7.00,conforto,0.2,0.5,0.1,0.2,A01,Descarga sanitária,banheiro,6.0,0.14,50.4,False,essencial,5,1,1,0.0
+R07,1,170.0,7.00,conforto,0.2,0.5,0.1,0.2,A02,Chuveiro,banho,9.0,0.20,108.0,True,importante,3,3,2,28.0
+R07,1,170.0,7.00,conforto,0.2,0.5,0.1,0.2,A03,Torneira do lavatório,banheiro,5.0,0.08,24.0,True,importante,1,4,1,8.0
+R07,1,170.0,7.00,conforto,0.2,0.5,0.1,0.2,A04,Torneira da pia,cozinha,6.0,0.14,50.4,True,importante,2,4,2,16.0
+R07,1,170.0,7.00,conforto,0.2,0.5,0.1,0.2,A05,Máquina de lavar roupas,lavanderia,8.0,0.10,48.0,True,importante,2,3,2,12.0
+R07,1,170.0,7.00,conforto,0.2,0.5,0.1,0.2,A06,Irrigação de vasos,jardim,6.0,0.10,36.0,True,nao_essencial,1,5,1,18.0
+R08,3,400.0,7.15,equilibrio,0.35,0.3,0.2,0.15,A01,Descarga sanitária,banheiro,6.0,0.30,108.0,False,essencial,5,1,1,0.0
+R08,3,400.0,7.15,equilibrio,0.35,0.3,0.2,0.15,A02,Chuveiro,banho,9.0,0.36,194.4,True,importante,3,3,2,52.0
+R08,3,400.0,7.15,equilibrio,0.35,0.3,0.2,0.15,A03,Torneira do lavatório,banheiro,5.0,0.18,54.0,True,importante,1,4,1,18.0
+R08,3,400.0,7.15,equilibrio,0.35,0.3,0.2,0.15,A04,Torneira da pia,cozinha,6.0,0.24,86.4,True,importante,2,4,2,28.0
+R08,3,400.0,7.15,equilibrio,0.35,0.3,0.2,0.15,A05,Máquina de lavar roupas,lavanderia,8.0,0.22,105.6,True,importante,2,3,2,26.0
+R08,3,400.0,7.15,equilibrio,0.35,0.3,0.2,0.15,A06,Mangueira de quintal,jardim,12.0,0.14,100.8,True,nao_essencial,1,5,1,50.0
+R09,3,375.0,7.35,flexibilidade,0.4,0.2,0.3,0.1,A01,Descarga sanitária,banheiro,6.0,0.30,108.0,False,essencial,5,1,1,0.0
+R09,3,375.0,7.35,flexibilidade,0.4,0.2,0.3,0.1,A02,Chuveiro,banho,9.0,0.35,189.0,True,importante,3,3,2,50.0
+R09,3,375.0,7.35,flexibilidade,0.4,0.2,0.3,0.1,A03,Torneira do lavatório,banheiro,5.0,0.16,48.0,True,importante,1,4,1,16.0
+R09,3,375.0,7.35,flexibilidade,0.4,0.2,0.3,0.1,A04,Torneira da pia,cozinha,6.0,0.24,86.4,True,importante,2,4,2,28.0
+R09,3,375.0,7.35,flexibilidade,0.4,0.2,0.3,0.1,A05,Máquina de lavar roupas,lavanderia,8.0,0.20,96.0,True,importante,2,3,2,24.0
+R09,3,375.0,7.35,flexibilidade,0.4,0.2,0.3,0.1,A06,Irrigação do jardim,jardim,10.0,0.14,84.0,True,nao_essencial,1,5,1,42.0
+R10,2,270.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A01,Descarga sanitária,banheiro,6.0,0.22,79.2,False,essencial,5,1,1,0.0
+R10,2,270.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A02,Chuveiro,banho,9.0,0.26,140.4,True,importante,3,3,2,38.0
+R10,2,270.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A03,Torneira do lavatório,banheiro,5.0,0.12,36.0,True,importante,1,4,1,12.0
+R10,2,270.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A04,Torneira da pia,cozinha,6.0,0.18,64.8,True,importante,2,4,2,20.0
+R10,2,270.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A05,Máquina de lavar roupas,lavanderia,8.0,0.15,72.0,True,importante,2,3,2,18.0
+R10,2,270.0,7.10,rotina_estavel,0.25,0.35,0.1,0.3,A06,Irrigação de vasos,jardim,6.0,0.12,43.2,True,nao_essencial,1,5,1,22.0

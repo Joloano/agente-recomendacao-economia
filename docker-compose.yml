@@ -73,6 +73,9 @@ services:
       JWT_SEGREDO: ${JWT_SEGREDO:?defina JWT_SEGREDO no .env}
       JWT_ALGORITMO: ${JWT_ALGORITMO:-HS256}
       JWT_EXPIRACAO_MINUTOS: ${JWT_EXPIRACAO_MINUTOS:-30}
+      ADMIN_NOME: ${ADMIN_NOME:-Administrador}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?defina ADMIN_EMAIL no .env}
+      ADMIN_SENHA: ${ADMIN_SENHA:?defina ADMIN_SENHA no .env}
       EMAIL_REMETENTE: ${EMAIL_REMETENTE:-nao-responda@exemplo.com}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORTA: ${SMTP_PORTA:-1025}
