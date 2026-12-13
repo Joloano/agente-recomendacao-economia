@@ -1,0 +1,276 @@
+<h1>Recomendações e simulação</h1>
+
+<div aria-live="polite">
+  @if (retorno(); as r) {
+    <p [class]="r.tipo" [attr.role]="r.tipo === 'erro' ? 'alert' : null">{{ r.texto }}</p>
+  }
+</div>
+
+@if (carregandoResidencias()) {
+  <p>Carregando residências...</p>
+} @else if (residencias().length === 0) {
+  <mat-card appearance="outlined" class="painel vazio">
+    <p>Cadastre uma residência e seus equipamentos para iniciar uma simulação.</p>
+    <a mat-flat-button routerLink="/residencias">Ir para minhas residências</a>
+  </mat-card>
+} @else {
+  <mat-card appearance="outlined" class="painel controles">
+    <mat-form-field appearance="outline" class="seletor-casa">
+      <mat-label>Residência</mat-label>
+      <mat-select
+        [value]="residenciaId()"
+        (selectionChange)="selecionarResidencia($event.value)"
+        data-testid="select-residencia"
+      >
+        @for (casa of residencias(); track casa.id) {
+          <mat-option [value]="casa.id">{{ casa.nome }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <div class="novo-ciclo">
+      <mat-button-toggle-group
+        [value]="recursoEscolhido()"
+        (change)="recursoEscolhido.set($event.value)"
+        aria-label="Recurso da simulação"
+      >
+        <mat-button-toggle value="energia">Energia</mat-button-toggle>
+        <mat-button-toggle value="agua">Água</mat-button-toggle>
+        <mat-button-toggle value="ambos">Ambos</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <button
+        mat-flat-button
+        type="button"
+        (click)="iniciarSimulacao()"
+        [disabled]="iniciando() || temAtiva()"
+        data-testid="iniciar-simulacao"
+      >
+        <mat-icon aria-hidden="true">play_arrow</mat-icon>
+        {{ iniciando() ? 'Iniciando...' : 'Nova simulação' }}
+      </button>
+    </div>
+  </mat-card>
+
+  @if (carregandoSimulacoes()) {
+    <p>Carregando simulações...</p>
+  } @else if (simulacaoAtual(); as sim) {
+    <mat-card appearance="outlined" class="painel resumo-simulacao">
+      <div class="topo-resumo">
+        <div>
+          <h2>
+            Simulação {{ sim.status === 'ativa' ? 'em andamento' : 'encerrada' }} ·
+            {{ rotuloRecurso(sim.recurso) }}
+          </h2>
+          <p class="placar">
+            Aceitas: <strong>{{ sim.contagem.aceitas }}</strong> · Rejeitadas:
+            <strong>{{ sim.contagem.rejeitadas }}</strong> · Pendentes:
+            <strong>{{ sim.contagem.pendentes }}</strong>
+          </p>
+        </div>
+
+        <div class="economia-destaque">
+          <span class="valor-rs">
+            R$ {{ sim.economia_total_mensal_rs | number: '1.2-2' }}/mês
+          </span>
+          <span class="sub-rs">
+            (R$ {{ sim.economia_total_diaria_rs | number: '1.2-2' }}/dia)
+          </span>
+        </div>
+
+        @if (sim.status === 'ativa') {
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="encerrarAtual()"
+            [disabled]="encerrando()"
+            data-testid="encerrar-simulacao"
+          >
+            {{ encerrando() ? 'Encerrando...' : 'Encerrar simulação' }}
+          </button>
+        }
+      </div>
+
+      <div class="metas">
+        @if (sim.resumo_energia; as re) {
+          <div class="bloco-meta">
+            <div class="linha-meta">
+              <span class="titulo-recurso energia">
+                <mat-icon aria-hidden="true">bolt</mat-icon>
+                Energia
+              </span>
+              <span>
+                {{ re.consumo_estimado | number: '1.2-2' }} / {{ re.meta_diaria | number: '1.2-2' }}
+                kWh/dia
+              </span>
+            </div>
+            <mat-progress-bar mode="determinate" [value]="progresso(re)"></mat-progress-bar>
+            <p class="texto-meta">
+              @if (re.meta_atingida) {
+                <strong>Meta diária de energia atingida!</strong>
+              } @else {
+                Faltam {{ faltaParaMeta(re) | number: '1.2-2' }} kWh/dia para atingir a meta.
+              }
+              Economia acumulada: {{ re.economia_diaria | number: '1.2-2' }} kWh/dia (R$
+              {{ re.economia_mensal_rs | number: '1.2-2' }}/mês).
+            </p>
+          </div>
+        }
+
+        @if (sim.resumo_agua; as ra) {
+          <div class="bloco-meta">
+            <div class="linha-meta">
+              <span class="titulo-recurso agua">
+                <mat-icon aria-hidden="true">water_drop</mat-icon>
+                Água
+              </span>
+              <span>
+                {{ ra.consumo_estimado | number: '1.0-0' }} / {{ ra.meta_diaria | number: '1.0-0' }}
+                L/dia
+              </span>
+            </div>
+            <mat-progress-bar mode="determinate" [value]="progresso(ra)"></mat-progress-bar>
+            <p class="texto-meta">
+              @if (ra.meta_atingida) {
+                <strong>Meta diária de água atingida!</strong>
+              } @else {
+                Faltam {{ faltaParaMeta(ra) | number: '1.0-0' }} L/dia para atingir a meta.
+              }
+              Economia acumulada: {{ ra.economia_diaria | number: '1.0-0' }} L/dia (R$
+              {{ ra.economia_mensal_rs | number: '1.2-2' }}/mês).
+            </p>
+          </div>
+        }
+      </div>
+    </mat-card>
+
+    @if (pendentes().length > 0) {
+      <section class="secao">
+        <h2>Recomendações personalizadas (maior utilidade primeiro)</h2>
+        <div class="cartoes">
+          @for (rec of pendentes(); track rec.id) {
+            <mat-card appearance="outlined" class="cartao-rec" data-testid="card-recomendacao">
+              <mat-card-header>
+                <mat-icon matCardAvatar [class]="rec.recurso" aria-hidden="true">
+                  {{ rec.recurso === 'energia' ? 'bolt' : 'water_drop' }}
+                </mat-icon>
+                <mat-card-title>{{ rec.posicao }}. {{ rec.equipamento_nome }}</mat-card-title>
+                <mat-card-subtitle>
+                  {{ rec.recurso === 'energia' ? 'Energia' : 'Água' }} · {{ rec.categoria_nome }} ·
+                  Utilidade <strong>{{ rec.utilidade | number: '1.2-2' }}</strong>
+                </mat-card-subtitle>
+              </mat-card-header>
+
+              <mat-card-content class="conteudo-rec">
+                <p class="economia-rec">
+                  Economia:
+                  <strong>
+                    {{ rec.economia_diaria | number: '1.2-2' }} {{ rec.unidade }}/dia
+                  </strong>
+                  (R$ {{ rec.economia_diaria_rs | number: '1.2-2' }}/dia · R$
+                  {{ rec.economia_mensal_rs | number: '1.2-2' }}/mês)
+                </p>
+                <p class="acao-rec"><strong>O que fazer:</strong> {{ rec.acao }}</p>
+                <p class="notas-rec">
+                  Notas (1–5): Economia {{ rec.notas.economia | number: '1.1-1' }} · Conforto
+                  {{ rec.notas.conforto | number: '1.0-0' }} · Flexibilidade
+                  {{ rec.notas.flexibilidade | number: '1.0-0' }} · Baixo esforço
+                  {{ rec.notas.baixo_esforco | number: '1.0-0' }}
+                </p>
+              </mat-card-content>
+
+              @if (sim.status === 'ativa') {
+                <mat-card-actions class="acoes-rec">
+                  <button
+                    mat-flat-button
+                    type="button"
+                    (click)="responder(rec, 'aceitar')"
+                    [disabled]="respondendoId() === rec.id"
+                    data-testid="btn-aceitar"
+                  >
+                    <mat-icon aria-hidden="true">check</mat-icon>
+                    Aceitar
+                  </button>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="responder(rec, 'rejeitar')"
+                    [disabled]="respondendoId() === rec.id"
+                    data-testid="btn-rejeitar"
+                  >
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                    Rejeitar
+                  </button>
+                </mat-card-actions>
+              }
+            </mat-card>
+          }
+        </div>
+      </section>
+    } @else if (sim.contagem.total === 0) {
+      <mat-card appearance="outlined" class="painel">
+        <p>
+          Nenhuma oportunidade elegível foi encontrada para este recurso. Confira os equipamentos
+          cadastrados na residência.
+        </p>
+      </mat-card>
+    }
+
+    @if (respondidas().length > 0) {
+      <section class="secao">
+        <h2>Decisões registradas nesta simulação</h2>
+        <div class="cartoes">
+          @for (rec of respondidas(); track rec.id) {
+            <mat-card appearance="outlined" class="cartao-rec respondida">
+              <mat-card-header>
+                <mat-icon matCardAvatar [class]="rec.recurso" aria-hidden="true">
+                  {{ rec.status === 'aceita' ? 'check_circle' : 'cancel' }}
+                </mat-icon>
+                <mat-card-title>{{ rec.equipamento_nome }}</mat-card-title>
+                <mat-card-subtitle>
+                  {{ rec.status === 'aceita' ? 'Aceita' : 'Rejeitada' }} ·
+                  {{ rec.economia_diaria | number: '1.2-2' }} {{ rec.unidade }}/dia (R$
+                  {{ rec.economia_mensal_rs | number: '1.2-2' }}/mês)
+                </mat-card-subtitle>
+              </mat-card-header>
+            </mat-card>
+          }
+        </div>
+      </section>
+    }
+  }
+
+  @if (historico().length > 0) {
+    <section class="secao">
+      <h2>Histórico de simulações da residência</h2>
+      <div class="lista-historico">
+        @for (item of historico(); track item.id) {
+          <mat-card
+            appearance="outlined"
+            class="item-historico"
+            [class.selecionado]="simulacaoAtual()?.id === item.id"
+          >
+            <div>
+              <strong>{{ rotuloRecurso(item.recurso) }}</strong> ·
+              <span>{{ item.status === 'ativa' ? 'Em andamento' : 'Encerrada' }}</span>
+              <p class="detalhe-hist">
+                {{ item.criado_em | date: 'short' }} · {{ item.contagem.aceitas }}/{{
+                  item.contagem.total
+                }}
+                aceitas · Economia R$ {{ item.economia_total_mensal_rs | number: '1.2-2' }}/mês
+              </p>
+            </div>
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="abrirSimulacao(item)"
+              [disabled]="simulacaoAtual()?.id === item.id"
+            >
+              {{ simulacaoAtual()?.id === item.id ? 'Visualizando' : 'Ver detalhes' }}
+            </button>
+          </mat-card>
+        }
+      </div>
+    </section>
+  }
+}
