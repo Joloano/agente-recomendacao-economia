@@ -96,6 +96,16 @@ python legado/agente_energia.py
 
 Requer Python 3.10+, sem dependências. A residência é escolhida pela constante `RESIDENCIA_SELECIONADA` (R01 a R10).
 
+## Roadmap
+
+Acompanhe o andamento pelo [quadro público do projeto (Kanban)](https://github.com/users/Joloano/projects/2) e pelos [milestones](https://github.com/Joloano/agente-recomendacao-economia/milestones).
+
+| Marco | Foco |
+|---|---|
+| **MVP** | Produto mínimo utilizável em produção: autenticação JWT/Argon2id, gestão de residências, preferências e equipamentos, agente recomendador de energia e água com feedback, painel administrativo em Angular, Docker, deploy em VPS, conformidade essencial com LGPD e testes unitários e de integração. |
+| **v1.1 – Qualidade e operação** | Maturidade operacional e de experiência: CI/CD completo, usabilidade e acessibilidade (Nielsen, Krug e WCAG), tarifas realistas (bandeiras, tarifa branca e faixas progressivas de água), explicabilidade e aprendizado do agente a partir do feedback, segurança avançada (2FA/TOTP, reversão de e-mail, auditoria) e observabilidade. |
+| **v2.0 – Casa inteligente** | Conectividade residencial: integração com Home Assistant, Amazon Alexa, Google Home e Apple Siri/Atalhos, ingestão de leituras reais como série temporal (TimescaleDB), alertas proativos e automações autorizadas pelo morador. |
+
 ## Contribuindo
 
 Leia o [AGENTS.md](AGENTS.md): stack, estrutura, regras do agente e convenções de branch, commit e PR.
