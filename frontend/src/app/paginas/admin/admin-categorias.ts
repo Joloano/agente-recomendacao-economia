@@ -32,7 +32,17 @@ interface Retorno {
     MatDialogModule,
   ],
   template: `
-    <h1>Categorias</h1>
+    <div class="cabecalho">
+      <h1>Categorias</h1>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="alternar-arquivadas"
+        (click)="alternarArquivadas()"
+      >
+        {{ mostrarArquivadas() ? 'Ocultar arquivadas' : 'Mostrar arquivadas' }}
+      </button>
+    </div>
 
     <div aria-live="polite">
       @if (retorno(); as r) {
@@ -78,13 +88,27 @@ interface Retorno {
           <div>
             <strong>{{ c.nome }}</strong>
             <span [class]="c.recurso">{{ c.recurso === 'energia' ? 'Energia' : 'Água' }}</span>
+            @if (c.arquivada_em) {
+              <span class="arquivada">Arquivada</span>
+            }
             <p class="descricao">{{ c.descricao_acao }}</p>
           </div>
           <div class="acoes">
             <button mat-stroked-button type="button" (click)="editar(c)">Editar</button>
-            <button mat-stroked-button type="button" class="excluir" (click)="pedirExclusao(c)">
-              Excluir
-            </button>
+            @if (c.arquivada_em) {
+              <button
+                mat-stroked-button
+                type="button"
+                data-testid="desarquivar-categoria"
+                (click)="desarquivar(c)"
+              >
+                Desarquivar
+              </button>
+            } @else {
+              <button mat-stroked-button type="button" class="excluir" (click)="pedirExclusao(c)">
+                Excluir
+              </button>
+            }
           </div>
         </mat-card>
       }
@@ -95,6 +119,13 @@ interface Retorno {
       display: flex;
       flex-direction: column;
       gap: 1rem;
+    }
+    .cabecalho {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
     }
     h1 {
       margin: 0;
@@ -149,6 +180,11 @@ interface Retorno {
     .excluir {
       color: var(--mat-sys-error);
     }
+    .arquivada {
+      margin-left: 0.5rem;
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 0.85rem;
+    }
     .sucesso {
       color: var(--mat-sys-primary);
       margin: 0;
@@ -165,6 +201,7 @@ export class AdminCategorias implements OnInit {
 
   readonly categorias = signal<Categoria[]>([]);
   readonly editandoId = signal<string | null>(null);
+  readonly mostrarArquivadas = signal(false);
   readonly retorno = signal<Retorno | null>(null);
 
   readonly form = new FormGroup({
@@ -180,10 +217,19 @@ export class AdminCategorias implements OnInit {
   });
 
   ngOnInit(): void {
-    this.admin.listarCategorias().subscribe({
+    this.carregar();
+  }
+
+  carregar(): void {
+    this.admin.listarCategorias(this.mostrarArquivadas()).subscribe({
       next: (pagina) => this.categorias.set(pagina.itens),
       error: (e: ErroApi) => this.retorno.set({ tipo: 'erro', texto: e.message }),
     });
+  }
+
+  alternarArquivadas(): void {
+    this.mostrarArquivadas.update((v) => !v);
+    this.carregar();
   }
 
   editar(c: Categoria): void {
@@ -223,7 +269,8 @@ export class AdminCategorias implements OnInit {
       .open(ConfirmarExclusao, {
         data: {
           titulo: `Excluir "${c.nome}"?`,
-          mensagem: 'Categorias em uso por equipamentos não podem ser excluídas.',
+          mensagem:
+            'Categorias em uso por equipamentos serão arquivadas; as demais serão excluídas.',
           rotuloConfirmar: 'Excluir categoria',
         },
       })
@@ -235,11 +282,28 @@ export class AdminCategorias implements OnInit {
       });
   }
 
+  desarquivar(c: Categoria): void {
+    this.admin.desarquivarCategoria(c.id).subscribe({
+      next: (salva) => {
+        this.categorias.update((lista) => lista.map((x) => (x.id === salva.id ? salva : x)));
+        this.retorno.set({ tipo: 'sucesso', texto: `Categoria "${salva.nome}" desarquivada.` });
+      },
+      error: (e: ErroApi) => this.retorno.set({ tipo: 'erro', texto: e.message }),
+    });
+  }
+
   private excluir(c: Categoria): void {
     this.admin.excluirCategoria(c.id).subscribe({
       next: () => {
-        this.categorias.update((lista) => lista.filter((x) => x.id !== c.id));
-        this.retorno.set({ tipo: 'sucesso', texto: `Categoria "${c.nome}" excluída.` });
+        if (this.mostrarArquivadas()) {
+          this.carregar();
+        } else {
+          this.categorias.update((lista) => lista.filter((x) => x.id !== c.id));
+        }
+        this.retorno.set({
+          tipo: 'sucesso',
+          texto: `Categoria "${c.nome}" removida ou arquivada.`,
+        });
       },
       error: (e: ErroApi) => this.retorno.set({ tipo: 'erro', texto: e.message }),
     });

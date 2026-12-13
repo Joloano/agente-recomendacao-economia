@@ -87,8 +87,12 @@ export class AdminService {
     return this.api.patch<UsuarioAdmin>(`admin/usuarios/${id}`, dados);
   }
 
-  listarCategorias(): Observable<Pagina<Categoria>> {
-    return this.api.get<Pagina<Categoria>>('categorias', { pagina: 1, tamanho: 100 });
+  listarCategorias(incluirArquivadas = false): Observable<Pagina<Categoria>> {
+    return this.api.get<Pagina<Categoria>>('admin/categorias', {
+      pagina: 1,
+      tamanho: 100,
+      incluir_arquivadas: incluirArquivadas,
+    });
   }
 
   criarCategoria(dados: CategoriaEntrada): Observable<Categoria> {
@@ -101,6 +105,10 @@ export class AdminService {
 
   excluirCategoria(id: string): Observable<void> {
     return this.api.delete<void>(`admin/categorias/${id}`);
+  }
+
+  desarquivarCategoria(id: string): Observable<Categoria> {
+    return this.api.post<Categoria>(`admin/categorias/${id}/desarquivar`, {});
   }
 
   listarSimulacoes(
