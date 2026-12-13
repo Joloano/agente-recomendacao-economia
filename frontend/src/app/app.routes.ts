@@ -67,17 +67,32 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./paginas/recomendacoes/recomendacoes').then((m) => m.Recomendacoes),
       },
-      // Seções do menu ainda não construídas: página provisória em vez de 404.
-      ...[
-        ['admin/usuarios', 'Usuários'],
-        ['admin/categorias', 'Categorias'],
-      ].map(([path, secao]) => ({
-        path,
-        title: `${secao} · Agente de Economia`,
-        data: { secao },
-        canActivate: path.startsWith('admin/') ? [adminGuard] : [],
-        loadComponent: () => import('./paginas/em-breve').then((m) => m.EmBreve),
-      })),
+      {
+        path: 'admin',
+        title: 'Painel de administração · Agente de Economia',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./paginas/admin/admin-painel').then((m) => m.AdminPainel),
+      },
+      {
+        path: 'admin/usuarios',
+        title: 'Usuários · Agente de Economia',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./paginas/admin/admin-usuarios').then((m) => m.AdminUsuarios),
+      },
+      {
+        path: 'admin/categorias',
+        title: 'Categorias · Agente de Economia',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./paginas/admin/admin-categorias').then((m) => m.AdminCategorias),
+      },
+      {
+        path: 'admin/simulacoes',
+        title: 'Simulações · Agente de Economia',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./paginas/admin/admin-simulacoes').then((m) => m.AdminSimulacoes),
+      },
       {
         path: '**',
         title: 'Página não encontrada · Agente de Economia',
