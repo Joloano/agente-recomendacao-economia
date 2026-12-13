@@ -9,8 +9,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from app.agente.dominio import ErroAgente, Recurso
 
 CASAS_CONSUMO = Decimal("0.0001")  # mesma escala da coluna Numeric(14, 4)
+CASAS_DINHEIRO = Decimal("0.01")
 MINUTOS_POR_HORA = Decimal(60)
 HORAS_POR_DIA = Decimal(24)
+LITROS_POR_M3 = Decimal(1000)
 
 
 def _finito_nao_negativo(nome: str, valor: object) -> Decimal:
@@ -38,3 +40,17 @@ def consumo_diario_estimado(
             raise ErroAgente("Água exige vazao_litros_min e não aceita potencia_kw.")
         medida = _finito_nao_negativo("vazao_litros_min", vazao_litros_min) * MINUTOS_POR_HORA
     return (medida * horas).quantize(CASAS_CONSUMO, rounding=ROUND_HALF_UP)
+
+
+def valor_economia_rs(recurso: Recurso, economia: Decimal, tarifa: Decimal) -> Decimal:
+    """Valor em R$ da economia informada, arredondado a centavos (ROUND_HALF_UP).
+
+    - Energia: `economia_kwh * tarifa_rs_kwh`.
+    - Água: `(economia_litros / 1000) * tarifa_rs_m3`.
+    """
+    qtd = _finito_nao_negativo("economia", economia)
+    preco = _finito_nao_negativo("tarifa", tarifa)
+    if preco == 0:
+        raise ErroAgente("tarifa deve ser maior que zero.")
+    unidades = qtd if recurso is Recurso.ENERGIA else qtd / LITROS_POR_M3
+    return (unidades * preco).quantize(CASAS_DINHEIRO, rounding=ROUND_HALF_UP)
