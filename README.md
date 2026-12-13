@@ -36,6 +36,7 @@ flowchart LR
 | Infra | Docker e docker compose |
 
 Diagramas ER e de classes: [docs/diagramas.md](docs/diagramas.md).
+Decisões de arquitetura (ADRs): [docs/adr/README.md](docs/adr/README.md).
 
 ## Ciclo do agente
 

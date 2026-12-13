@@ -43,7 +43,7 @@ Uma issue só está pronta quando (é o mesmo checklist do template de PR):
 - [ ] Lint, formatação e tipos sem erros (`pre-commit`)
 - [ ] Sem code smells (checklist abaixo)
 - [ ] Documentação, diagramas e `.env.example` atualizados (se aplicável)
-- [ ] ADR criado (se a decisão for difícil de reverter)
+- [ ] ADR criado em [docs/adr/](docs/adr/README.md) (se a decisão for difícil de reverter)
 - [ ] Sem segredos ou dados pessoais em código e logs
 - [ ] `CHANGELOG.md` atualizado (seção *Não lançado*)
 - [ ] PR revisado e aprovado; CI verde
