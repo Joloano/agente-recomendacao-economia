@@ -43,6 +43,27 @@ def listar_categorias(
     )
 
 
+@admin.get("", response_model=Pagina[CategoriaSaida], responses=RESPOSTAS_ADMIN)
+def listar_categorias_admin(
+    _admin: AdminDep,
+    sessao: SessaoDep,
+    pagina: Annotated[ParametrosPagina, Depends(parametros_pagina)],
+    recurso: FiltroRecurso = None,
+    incluir_arquivadas: Annotated[
+        bool, Query(description="Inclui categorias arquivadas na listagem")
+    ] = False,
+) -> Pagina[CategoriaSaida]:
+    itens, total = ServicoCategorias(sessao).listar(
+        pagina, recurso, incluir_arquivadas=incluir_arquivadas
+    )
+    return Pagina(
+        itens=[CategoriaSaida.model_validate(c) for c in itens],
+        total=total,
+        pagina=pagina.pagina,
+        tamanho=pagina.tamanho,
+    )
+
+
 @admin.post(
     "",
     response_model=CategoriaSaida,
@@ -68,9 +89,21 @@ def atualizar_categoria(
 @admin.delete(
     "/{categoria_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Exclui a categoria (409 se algum equipamento a usa, mesmo removido)",
+    summary="Exclui a categoria ou arquiva se algum equipamento a usa (mesmo removido)",
     responses=RESPOSTAS_ADMIN,
 )
 def excluir_categoria(categoria_id: uuid.UUID, _admin: AdminDep, sessao: SessaoDep) -> Response:
     ServicoCategorias(sessao).excluir(categoria_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@admin.post(
+    "/{categoria_id}/desarquivar",
+    response_model=CategoriaSaida,
+    summary="Desarquiva a categoria",
+    responses=RESPOSTAS_ADMIN,
+)
+def desarquivar_categoria(
+    categoria_id: uuid.UUID, _admin: AdminDep, sessao: SessaoDep
+) -> CategoriaSaida:
+    return CategoriaSaida.model_validate(ServicoCategorias(sessao).desarquivar(categoria_id))

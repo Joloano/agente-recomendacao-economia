@@ -257,10 +257,41 @@ def test_remocao_preserva_recomendacoes_e_categoria_fica_em_uso(
     assert equipamento.removido_em is not None
     assert sessao.scalar(select(Recomendacao).where(Recomendacao.equipamento_id == equipamento.id))
 
-    # Mesmo removido, o equipamento segue no histórico e prende a categoria.
+    # Mesmo removido, o equipamento segue no histórico e faz a categoria ser arquivada.
     resposta = cliente.delete(f"{URL_CAT}/{cat_energia.id}", headers=h_admin)
-    assert resposta.status_code == 409
-    assert resposta.headers["content-type"] == TIPO_PROBLEMA
+    assert resposta.status_code == 204
+    sessao.refresh(cat_energia)
+    assert cat_energia.arquivada_em is not None
+
+    # Categoria arquivada some da listagem padrão e não pode ser usada em novos equipamentos.
+    ids_leitura = [c["id"] for c in cliente.get(URL_CAT_LEITURA, headers=h_ana).json()["itens"]]
+    assert str(cat_energia.id) not in ids_leitura
+    ids_admin = [c["id"] for c in cliente.get(URL_CAT, headers=h_admin).json()["itens"]]
+    assert str(cat_energia.id) not in ids_admin
+    com_arq = cliente.get(URL_CAT, params={"incluir_arquivadas": True}, headers=h_admin).json()[
+        "itens"
+    ]
+    assert any(c["id"] == str(cat_energia.id) and c["arquivada_em"] is not None for c in com_arq)
+    assert cliente.get(URL_CAT, headers=h_ana).status_code == 403
+
+    novo_invalido = cliente.post(url, json=_tv(cat_energia), headers=h_ana)
+    assert novo_invalido.status_code == 422
+    assert "categoria_id" in _campos(novo_invalido)
+
+    # Admin pode desarquivar; depois disso ela volta à listagem e aceita novos equipamentos.
+    desarq = cliente.post(f"{URL_CAT}/{cat_energia.id}/desarquivar", headers=h_admin)
+    assert desarq.status_code == 200
+    assert desarq.json()["arquivada_em"] is None
+    ids_apos = [c["id"] for c in cliente.get(URL_CAT_LEITURA, headers=h_ana).json()["itens"]]
+    assert str(cat_energia.id) in ids_apos
+
+    # Equipamento existente com categoria arquivada segue editável sem trocar categoria.
+    eq2 = cliente.post(url, json=_tv(cat_energia, nome="TV 2"), headers=h_ana).json()
+    assert cliente.delete(f"{URL_CAT}/{cat_energia.id}", headers=h_admin).status_code == 204
+    assert (
+        cliente.patch(f"{url}/{eq2['id']}", json={"nome": "TV Sala"}, headers=h_ana).status_code
+        == 200
+    )
 
 
 # ---------- categorias ----------
@@ -388,7 +419,7 @@ def test_equipamento_apagado_por_outra_requisicao_da_404(
             )
 
 
-def test_categoria_ligada_no_meio_da_exclusao_da_409(
+def test_categoria_ligada_no_meio_da_exclusao_arquiva_e_troca_de_recurso_da_409(
     engine: Engine,
     confirmados: tuple[Usuario, Residencia, Categoria],
     monkeypatch: pytest.MonkeyPatch,
@@ -403,8 +434,8 @@ def test_categoria_ligada_no_meio_da_exclusao_da_409(
         # Simula a corrida: a checagem de uso já passou antes do equipamento existir.
         monkeypatch.setattr(servico, "_em_uso", lambda categoria_id: False)
         try:
-            with pytest.raises(Conflito, match="excluída"):
-                servico.excluir(categoria.id)
+            servico.excluir(categoria.id)
+            assert servico.obter(categoria.id).arquivada_em is not None
             with pytest.raises(Conflito, match="trocar de recurso"):
                 servico.atualizar(categoria.id, CategoriaAtualizacao(recurso=Recurso.AGUA))
         finally:
