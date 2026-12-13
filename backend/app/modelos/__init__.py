@@ -7,6 +7,7 @@ from app.modelos.residencia import Preferencia, Residencia
 from app.modelos.simulacao import Feedback, Recomendacao, Simulacao
 from app.modelos.tentativa import TentativaAcesso
 from app.modelos.token_conta import FinalidadeToken, TokenConta
+from app.modelos.token_revogado import TokenRevogado
 from app.modelos.usuario import Usuario
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "StatusSimulacao",
     "TentativaAcesso",
     "TokenConta",
+    "TokenRevogado",
     "Usuario",
 ]

@@ -119,6 +119,7 @@ class DadosToken:
     papel: Papel
     expira_em: datetime
     versao: int
+    jti: str = ""
 
 
 class TokenInvalido(Exception):
@@ -170,6 +171,7 @@ def ler_token_acesso(token: str, config: Configuracoes) -> DadosToken:
             papel=Papel(carga["papel"]),
             expira_em=datetime.fromtimestamp(carga["exp"], UTC),
             versao=int(carga.get("ver", 0)),
+            jti=str(carga.get("jti") or ""),
         )
     except (jwt.PyJWTError, ValueError, KeyError) as erro:
         raise TokenInvalido(str(erro)) from erro

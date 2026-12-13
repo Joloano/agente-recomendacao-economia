@@ -1,9 +1,9 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.api.dependencias import ConfigDep, SessaoDep, UsuarioDep
+from app.api.dependencias import ConfigDep, DadosTokenDep, SessaoDep, UsuarioDep
 from app.api.v1.rotas.conta import enviar_verificacao
 from app.core.seguranca import criar_token_acesso
 from app.esquemas.autenticacao import RegistroEntrada, Token, UsuarioSaida
@@ -81,3 +81,14 @@ def entrar(
 @router.get("/eu", response_model=UsuarioSaida, summary="Dados do usuário autenticado")
 def eu(usuario: UsuarioDep) -> UsuarioSaida:
     return UsuarioSaida.model_validate(usuario)
+
+
+@router.post(
+    "/sair",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoga o token de acesso atual até a expiração",
+    responses={401: {"description": "Não autenticado"}},
+)
+def sair(_usuario: UsuarioDep, dados_token: DadosTokenDep, sessao: SessaoDep) -> Response:
+    ServicoAutenticacao(sessao).sair(dados_token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

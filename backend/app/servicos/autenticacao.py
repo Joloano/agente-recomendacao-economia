@@ -1,12 +1,12 @@
 """Casos de uso de conta: cadastro e login."""
 
-from sqlalchemy import select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.core.erros import NaoAutenticado
-from app.core.seguranca import gerar_hash, precisa_rehash, verificar_senha
+from app.core.seguranca import DadosToken, gerar_hash, precisa_rehash, verificar_senha
 from app.esquemas.autenticacao import RegistroEntrada, normalizar_email
-from app.modelos import Papel, Usuario
+from app.modelos import Papel, TokenRevogado, Usuario
 from app.servicos.usuarios import SenhaRecusada, ServicoUsuarios
 
 __all__ = ["CredenciaisInvalidas", "SenhaRecusada", "ServicoAutenticacao"]
@@ -51,3 +51,12 @@ class ServicoAutenticacao:
             usuario.senha_hash = gerar_hash(senha)
             self._sessao.commit()
         return usuario
+
+    def sair(self, dados: DadosToken) -> None:
+        """Revoga o token atual até a sua expiração e limpa tokens já vencidos."""
+        self._sessao.execute(delete(TokenRevogado).where(TokenRevogado.expira_em <= func.now()))
+        if dados.jti and not self._sessao.scalar(
+            select(exists().where(TokenRevogado.jti == dados.jti))
+        ):
+            self._sessao.add(TokenRevogado(jti=dados.jti, expira_em=dados.expira_em))
+        self._sessao.commit()
