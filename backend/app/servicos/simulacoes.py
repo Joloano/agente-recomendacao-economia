@@ -332,6 +332,31 @@ class ServicoSimulacoes:
         ).all()
         return [montar_simulacao_saida(s) for s in itens], total
 
+    def listar_todas(
+        self,
+        pagina: ParametrosPagina,
+        residencia_id: uuid.UUID | None = None,
+        status: StatusSimulacao | None = None,
+    ) -> tuple[list[SimulacaoSaida], int]:
+        """Visão do admin: simulações de todas as residências, mais recentes primeiro."""
+        filtros = []
+        if residencia_id is not None:
+            filtros.append(Simulacao.residencia_id == residencia_id)
+        if status is not None:
+            filtros.append(Simulacao.status == status)
+        total = (
+            self._sessao.scalar(select(func.count()).select_from(Simulacao).where(*filtros)) or 0
+        )
+        itens = self._sessao.scalars(
+            select(Simulacao)
+            .where(*filtros)
+            .options(*_opcoes_simulacao())  # type: ignore[arg-type]
+            .order_by(Simulacao.criado_em.desc(), Simulacao.id)
+            .offset(pagina.deslocamento)
+            .limit(pagina.tamanho)
+        ).all()
+        return [montar_simulacao_saida(s) for s in itens], total
+
     def obter(self, solicitante: Usuario, simulacao_id: uuid.UUID) -> SimulacaoSaida:
         simulacao = self._obter_autorizada(solicitante, simulacao_id)
         return montar_simulacao_saida(simulacao)

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.rotas import (
+    admin,
     autenticacao,
     categorias,
     conta,
@@ -21,6 +22,7 @@ router.include_router(residencias.router)
 router.include_router(equipamentos.router)
 router.include_router(categorias.leitura)
 router.include_router(categorias.admin)
+router.include_router(admin.router)
 router.include_router(simulacoes.por_residencia)
 router.include_router(simulacoes.simulacoes)
 router.include_router(simulacoes.recomendacoes)
