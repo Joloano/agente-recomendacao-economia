@@ -1,5 +1,20 @@
 <div class="cabecalho">
-  <h1>Minhas residências</h1>
+  <div>
+    <h1>
+      {{
+        filtroUsuarioNome()
+          ? 'Residências de ' + filtroUsuarioNome()
+          : ehAdmin()
+            ? 'Residências'
+            : 'Minhas residências'
+      }}
+    </h1>
+    @if (filtroUsuarioId()) {
+      <a mat-button routerLink="/residencias" (click)="limparFiltroUsuario()">
+        Ver todas as residências
+      </a>
+    }
+  </div>
   @if (!formularioAberto()) {
     <button mat-flat-button type="button" (click)="abrirNova()" data-testid="nova-residencia">
       <mat-icon aria-hidden="true">add</mat-icon>

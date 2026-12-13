@@ -7,11 +7,12 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { ConfirmarExclusao } from '../../compartilhado/confirmar-exclusao';
 import { ErroApi } from '../../core/api.service';
 import { Residencia, ResidenciaEntrada, ResidenciasService } from '../../core/residencias.service';
+import { SessaoService } from '../../core/sessao.service';
 
 interface Retorno {
   tipo: 'sucesso' | 'erro';
@@ -35,9 +36,14 @@ interface Retorno {
   styleUrl: './residencias.scss',
 })
 export class Residencias implements OnInit {
+  private readonly rota = inject(ActivatedRoute);
   private readonly servico = inject(ResidenciasService);
+  private readonly sessao = inject(SessaoService);
   private readonly dialog = inject(MatDialog);
 
+  readonly ehAdmin = this.sessao.ehAdmin;
+  readonly filtroUsuarioId = signal<string | null>(null);
+  readonly filtroUsuarioNome = signal<string | null>(null);
   readonly residencias = signal<Residencia[]>([]);
   readonly carregando = signal(true);
   readonly formularioAberto = signal(false);
@@ -77,12 +83,22 @@ export class Residencias implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.sessao.ehAdmin()) {
+      this.filtroUsuarioId.set(this.rota.snapshot.queryParamMap.get('usuario'));
+      this.filtroUsuarioNome.set(this.rota.snapshot.queryParamMap.get('nome'));
+    }
+    this.carregar();
+  }
+
+  limparFiltroUsuario(): void {
+    this.filtroUsuarioId.set(null);
+    this.filtroUsuarioNome.set(null);
     this.carregar();
   }
 
   carregar(): void {
     this.carregando.set(true);
-    this.servico.listar().subscribe({
+    this.servico.listar(1, 100, this.filtroUsuarioId() ?? undefined).subscribe({
       next: (pagina) => {
         this.residencias.set(pagina.itens);
         this.carregando.set(false);
@@ -149,6 +165,9 @@ export class Residencias implements OnInit {
     this.salvando.set(true);
     this.retorno.set(null);
     const id = this.editandoId();
+    if (!id && this.filtroUsuarioId()) {
+      dados.usuario_id = this.filtroUsuarioId()!;
+    }
     const requisicao = id ? this.servico.atualizar(id, dados) : this.servico.criar(dados);
     requisicao.subscribe({
       next: (salva) => {
