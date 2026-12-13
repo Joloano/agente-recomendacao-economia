@@ -286,6 +286,8 @@ class ServicoSimulacoes:
             consumo_estimado_energia=estado.consumo_estimado.get(Recurso.ENERGIA),
             consumo_inicial_agua=estado.consumo_inicial.get(Recurso.AGUA),
             consumo_estimado_agua=estado.consumo_estimado.get(Recurso.AGUA),
+            criado_em=agora,
+            atualizado_em=agora,
             encerrada_em=agora if sem_pendentes else None,
         )
         por_id = {str(eq.id): eq for eq in equipamentos}
