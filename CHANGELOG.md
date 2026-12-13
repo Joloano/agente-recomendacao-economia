@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Alterado
+- Categorias em uso passam a ser arquivadas (`arquivada_em`, migração Alembic) ao serem excluídas via `DELETE /api/v1/admin/categorias/{id}`, somem da listagem padrão e não podem ser usadas em novos equipamentos; o admin pode listar arquivadas (`incluir_arquivadas=true`) e desarquivar (`POST /api/v1/admin/categorias/{id}/desarquivar`) pela API e pelo painel Angular.
 - Tarifas da residência passam a exigir valor maior que zero (CHECK `tarifas_positivas`, migração Alembic).
 - Repositório reorganizado em monorepo: `backend/`, `frontend/`, `docs/` e `legado/` (agente de terminal original, agora executável de qualquer pasta).
 
