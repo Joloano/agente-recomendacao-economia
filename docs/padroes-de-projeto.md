@@ -26,7 +26,7 @@ Decisão registrada em [ADR 0001](adr/0001-arquitetura-em-camadas.md).
 | Padrão | Onde | Problema que resolve | Situação |
 |---|---|---|---|
 | [Facade](https://refactoring.guru/pt-br/design-patterns/facade) | `app/agente/agente.py` → `AgenteRecomendador` | API e voz usam uma interface simples (`perceber`, `recomendar`, `responder`) sem conhecer estratégias, regras e cálculos | ✅ |
-| [Strategy](https://refactoring.guru/pt-br/design-patterns/strategy) | `app/agente/estrategias.py` → `EstrategiaRecurso`, `EstrategiaEnergia` | Energia e água variam sem `if recurso == ...` espalhado | ✅ energia · água na #33 |
+| [Strategy](https://refactoring.guru/pt-br/design-patterns/strategy) | `app/agente/estrategias.py` → `EstrategiaRecurso`, `EstrategiaEnergia`, `EstrategiaAgua` | Energia e água variam sem `if recurso == ...` espalhado | ✅ |
 | [Template Method](https://refactoring.guru/pt-br/design-patterns/template-method) | `EstrategiaRecurso.recomendar` | O ciclo filtrar → pontuar → ordenar é fixo; só `descricao_acao` varia | ✅ |
 | Registry / Simple Factory (relacionado ao [Factory Method](https://refactoring.guru/pt-br/design-patterns/factory-method)) | `FabricaEstrategia` (instância imutável, injetada no agente) | Cria a estratégia de cada recurso; um recurso novo entra com `fabrica.com(...)`, sem estado global e sem tocar em quem a usa | ✅ |
 | [Chain of Responsibility](https://refactoring.guru/pt-br/design-patterns/chain-of-responsibility) | `app/agente/regras.py` | Cada regra de elegibilidade isolada e testável, com o motivo da reprovação (usado na explicabilidade, #101) | ✅ |
