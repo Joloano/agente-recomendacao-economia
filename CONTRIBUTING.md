@@ -14,6 +14,12 @@ Antes de começar, leia o [AGENTS.md](AGENTS.md).
 6. **Code review**: pelo menos uma revisão; comentários resolvidos antes do merge.
 7. **Merge** só com CI verde, sempre por *squash* (o título do PR vira o commit na `main`). A branch é apagada após o merge.
 
+### Quadro do projeto e revisão do backlog
+
+- **Colunas (Kanban):** `Backlog` → `Pronto para fazer` → `Em andamento` → `Em revisão` → `Concluído`.
+- **Campos de triagem:** toda issue priorizada deve ter **Prioridade** (`Alta`, `Média`, `Baixa`), **Tamanho** (`P`, `M`, `G`) e **Milestone** (`MVP`, `v1.1 – Qualidade e operação`, `v2.0 – Casa inteligente`).
+- **Revisão quinzenal do backlog:** a cada duas semanas, revisar `Backlog` e `Pronto para fazer` para revalidar prioridades, fatiar issues `G` em entregas menores, destravar pendências e promover os próximos itens do milestone ativo.
+
 ## Commits
 
 Formato: `<tipo>(<escopo opcional>): <descrição no imperativo, em português>`
