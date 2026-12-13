@@ -213,3 +213,21 @@ def test_admin_acessa_dado_de_qualquer_cliente(cliente: TestClient, sessao: Sess
     resposta = cliente.get(f"/api/v1/teste/recursos/{bia.id}", headers=_auth(token))
 
     assert resposta.status_code == 200
+
+
+# ---------- sair / revogação de token ----------
+def test_sair_revoga_apenas_o_token_atual(cliente: TestClient, sessao: Session) -> None:
+    _criar(sessao, "ana@exemplo.com")
+    token_1 = _token(cliente, "ana@exemplo.com")
+    token_2 = _token(cliente, "ana@exemplo.com")
+
+    assert cliente.post("/api/v1/auth/sair").status_code == 401
+    sair = cliente.post("/api/v1/auth/sair", headers=_auth(token_1))
+    assert sair.status_code == 204
+
+    revogado = cliente.get("/api/v1/auth/eu", headers=_auth(token_1))
+    assert revogado.status_code == 401
+    assert "encerrada" in revogado.json()["detail"]
+
+    # Outro aparelho com outro token continua funcionando.
+    assert cliente.get("/api/v1/auth/eu", headers=_auth(token_2)).status_code == 200

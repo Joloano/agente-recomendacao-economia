@@ -1,6 +1,16 @@
 import { HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, firstValueFrom, map, of, switchMap, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  finalize,
+  firstValueFrom,
+  map,
+  of,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
 
 import { ApiService, ErroApi } from './api.service';
 import { SessaoService, Token, UsuarioSessao } from './sessao.service';
@@ -35,6 +45,18 @@ export class AutenticacaoService {
     return this.api
       .get<UsuarioSessao>('auth/eu', undefined, { manter401: true })
       .pipe(tap((u) => this.sessao.iniciar(u)));
+  }
+
+  /** Encerra a sessão no servidor (revoga o JWT atual) e limpa o armazenamento local. */
+  sair(): Observable<void> {
+    if (!this.sessao.token()) {
+      this.sessao.encerrar();
+      return of(undefined);
+    }
+    return this.api.post<void>('auth/sair', {}, { manter401: true }).pipe(
+      catchError(() => of(undefined)),
+      finalize(() => this.sessao.encerrar()),
+    );
   }
 
   /** Ao abrir o app: com um token guardado e ainda válido, recupera o usuário. */

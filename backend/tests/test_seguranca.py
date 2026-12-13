@@ -68,6 +68,7 @@ def test_token_ida_e_volta() -> None:
     assert dados.usuario_id == ID
     assert dados.papel is Papel.ADMIN
     assert dados.expira_em == expira.replace(microsecond=0)
+    assert len(dados.jti) == 32
 
 
 def test_token_expirado_e_recusado() -> None:

@@ -168,6 +168,37 @@ describe('AutenticacaoService', () => {
 
     http.expectNone('/api/v1/auth/eu');
   });
+
+  it('sair revoga o token no servidor e limpa a sessão local', async () => {
+    const http = configurar();
+    const sessao = TestBed.inject(SessaoService);
+    sessao.guardarToken(token('jwt-sair'));
+    sessao.iniciar(ANA);
+
+    const promessa = firstValueFrom(TestBed.inject(AutenticacaoService).sair());
+    const req = http.expectOne('/api/v1/auth/sair');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-sair');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await promessa;
+
+    expect(sessao.autenticado()).toBe(false);
+    expect(sessao.token()).toBeNull();
+  });
+
+  it('sair limpa a sessão local mesmo se a API falhar', async () => {
+    const http = configurar();
+    const sessao = TestBed.inject(SessaoService);
+    sessao.guardarToken(token('jwt-erro'));
+    sessao.iniciar(ANA);
+
+    const promessa = firstValueFrom(TestBed.inject(AutenticacaoService).sair());
+    http.expectOne('/api/v1/auth/sair').flush(null, { status: 500, statusText: 'Error' });
+    await promessa;
+
+    expect(sessao.autenticado()).toBe(false);
+    expect(sessao.token()).toBeNull();
+  });
 });
 
 describe('autenticacaoInterceptor', () => {
