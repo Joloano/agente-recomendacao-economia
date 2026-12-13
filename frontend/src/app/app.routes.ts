@@ -61,9 +61,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./paginas/residencias/residencia-detalhe').then((m) => m.ResidenciaDetalhe),
       },
+      {
+        path: 'recomendacoes',
+        title: 'Recomendações · Agente de Economia',
+        loadComponent: () =>
+          import('./paginas/recomendacoes/recomendacoes').then((m) => m.Recomendacoes),
+      },
       // Seções do menu ainda não construídas: página provisória em vez de 404.
       ...[
-        ['recomendacoes', 'Recomendações'],
         ['admin/usuarios', 'Usuários'],
         ['admin/categorias', 'Categorias'],
       ].map(([path, secao]) => ({
