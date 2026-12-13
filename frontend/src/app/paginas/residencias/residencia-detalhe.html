@@ -1,0 +1,278 @@
+<a mat-button routerLink="/residencias" class="voltar">
+  <mat-icon aria-hidden="true">arrow_back</mat-icon>
+  Minhas residências
+</a>
+
+@if (carregando()) {
+  <p>Carregando residência...</p>
+} @else if (residencia(); as casa) {
+  <div class="cabecalho">
+    <div>
+      <h1>{{ casa.nome }}</h1>
+      <p class="subtitulo">
+        {{ casa.numero_moradores }} {{ casa.numero_moradores === 1 ? 'morador' : 'moradores' }} ·
+        Meta energia {{ casa.meta_energia_kwh_dia | number: '1.2-2' }} kWh/dia · Meta água
+        {{ casa.meta_agua_litros_dia | number: '1.0-0' }} L/dia
+      </p>
+    </div>
+    <a mat-flat-button routerLink="/recomendacoes" [queryParams]="{ residencia: casa.id }">
+      <mat-icon aria-hidden="true">lightbulb</mat-icon>
+      Simular recomendações
+    </a>
+  </div>
+
+  <mat-card appearance="outlined" class="painel">
+    <div class="topo-secao">
+      <div>
+        <h2>Prioridades dos moradores</h2>
+        <p class="dica">
+          Ajuste os pesos de cada critério. Os controles mantêm a soma sempre em
+          <strong>{{ somaPesos() }}%</strong>.
+        </p>
+      </div>
+      <button
+        mat-flat-button
+        type="button"
+        (click)="salvarPesos()"
+        [disabled]="salvandoPesos()"
+        data-testid="salvar-pesos"
+      >
+        {{ salvandoPesos() ? 'Salvando...' : 'Salvar prioridades' }}
+      </button>
+    </div>
+
+    <div class="sliders">
+      @for (item of criterios; track item.chave) {
+        <div class="slider-item">
+          <div class="rotulo-slider">
+            <label [for]="'peso-' + item.chave">{{ item.rotulo }}</label>
+            <strong [attr.data-testid]="'valor-' + item.chave">{{ pesos()[item.chave] }}%</strong>
+          </div>
+          <mat-slider min="0" max="100" step="1" discrete>
+            <input
+              matSliderThumb
+              [id]="'peso-' + item.chave"
+              [ngModel]="pesos()[item.chave]"
+              (ngModelChange)="alterarPeso(item.chave, $event)"
+            />
+          </mat-slider>
+        </div>
+      }
+    </div>
+
+    <div aria-live="polite">
+      @if (retornoPesos(); as r) {
+        <p [class]="r.tipo" [attr.role]="r.tipo === 'erro' ? 'alert' : null">{{ r.texto }}</p>
+      }
+    </div>
+  </mat-card>
+
+  <section class="secao-equipamentos">
+    <div class="topo-secao">
+      <h2>Equipamentos</h2>
+      <div class="controles-topo">
+        <mat-button-toggle-group
+          [value]="filtroRecurso()"
+          (change)="filtroRecurso.set($event.value)"
+          aria-label="Filtrar equipamentos por recurso"
+        >
+          <mat-button-toggle value="todos">Todos</mat-button-toggle>
+          <mat-button-toggle value="energia">Energia</mat-button-toggle>
+          <mat-button-toggle value="agua">Água</mat-button-toggle>
+        </mat-button-toggle-group>
+
+        @if (!formularioAberto()) {
+          <button
+            mat-flat-button
+            type="button"
+            (click)="abrirNovoEquipamento()"
+            data-testid="novo-equipamento"
+          >
+            <mat-icon aria-hidden="true">add</mat-icon>
+            Novo equipamento
+          </button>
+        }
+      </div>
+    </div>
+
+    <div aria-live="polite">
+      @if (retornoEquipamentos(); as r) {
+        <p [class]="r.tipo" [attr.role]="r.tipo === 'erro' ? 'alert' : null">{{ r.texto }}</p>
+      }
+    </div>
+
+    @if (formularioAberto()) {
+      <mat-card appearance="outlined" class="painel">
+        <h3>
+          {{ editandoEquipamentoId() ? 'Editar equipamento' : 'Novo equipamento' }}
+        </h3>
+        <form [formGroup]="formEquipamento" (ngSubmit)="salvarEquipamento()" novalidate>
+          <div class="grade">
+            <mat-form-field appearance="outline">
+              <mat-label>Recurso</mat-label>
+              <mat-select
+                formControlName="recurso"
+                (selectionChange)="aoTrocarRecursoFormulario($event.value)"
+                data-testid="select-recurso"
+              >
+                <mat-option value="energia">Energia elétrica</mat-option>
+                <mat-option value="agua">Água</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Nome do equipamento</mat-label>
+              <input matInput formControlName="nome" required />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Categoria</mat-label>
+              <mat-select formControlName="categoria_id" required>
+                @for (cat of categoriasDoRecurso(); track cat.id) {
+                  <mat-option [value]="cat.id">{{ cat.nome }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>
+                {{
+                  recursoFormulario() === 'energia' ? 'Potência (kW)' : 'Vazão (litros por minuto)'
+                }}
+              </mat-label>
+              <input matInput type="number" step="0.01" min="0.0001" formControlName="medida" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Horas de uso por dia (0 a 24)</mat-label>
+              <input
+                matInput
+                type="number"
+                step="0.05"
+                min="0"
+                max="24"
+                formControlName="horas_uso_diario"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>
+                Economia potencial ({{ recursoFormulario() === 'energia' ? 'kWh/dia' : 'L/dia' }})
+              </mat-label>
+              <input
+                matInput
+                type="number"
+                step="0.01"
+                min="0"
+                formControlName="economia_potencial"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Essencialidade</mat-label>
+              <mat-select formControlName="essencialidade">
+                <mat-option value="nao_essencial">Não essencial</mat-option>
+                <mat-option value="importante">Importante</mat-option>
+                <mat-option value="essencial">Essencial</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Impacto no conforto (1 a 5)</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                max="5"
+                formControlName="impacto_conforto_1a5"
+              />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Flexibilidade de uso (1 a 5)</mat-label>
+              <input matInput type="number" min="1" max="5" formControlName="flexibilidade_1a5" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Esforço necessário (1 a 5)</mat-label>
+              <input matInput type="number" min="1" max="5" formControlName="esforco_1a5" />
+            </mat-form-field>
+          </div>
+
+          <mat-checkbox formControlName="reducao_uso">
+            Permite redução de tempo/frequência de uso
+          </mat-checkbox>
+
+          <div class="acoes">
+            <button mat-button type="button" (click)="cancelarEquipamento()">Cancelar</button>
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="salvandoEquipamento()"
+              data-testid="salvar-equipamento"
+            >
+              {{ salvandoEquipamento() ? 'Salvando...' : 'Salvar equipamento' }}
+            </button>
+          </div>
+        </form>
+      </mat-card>
+    }
+
+    @if (equipamentosFiltrados().length === 0) {
+      <mat-card appearance="outlined" class="painel">
+        <p>Nenhum equipamento cadastrado neste filtro.</p>
+      </mat-card>
+    } @else {
+      <div class="cartoes">
+        @for (eq of equipamentosFiltrados(); track eq.id) {
+          <mat-card appearance="outlined" class="cartao-eq">
+            <mat-card-header>
+              <mat-icon matCardAvatar [class]="eq.recurso" aria-hidden="true">
+                {{ eq.recurso === 'energia' ? 'bolt' : 'water_drop' }}
+              </mat-icon>
+              <mat-card-title>{{ eq.nome }}</mat-card-title>
+              <mat-card-subtitle>
+                {{ eq.recurso === 'energia' ? 'Energia' : 'Água' }} ·
+                {{ nomeCategoria(eq.categoria_id) }}
+              </mat-card-subtitle>
+            </mat-card-header>
+
+            <mat-card-content class="detalhes-eq">
+              <p>
+                Consumo estimado:
+                <strong>
+                  {{ eq.consumo_diario_estimado | number: '1.2-2' }}
+                  {{ eq.recurso === 'energia' ? 'kWh/dia' : 'L/dia' }}
+                </strong>
+              </p>
+              <p>
+                Economia potencial:
+                <strong>
+                  {{ eq.economia_potencial | number: '1.2-2' }}
+                  {{ eq.recurso === 'energia' ? 'kWh/dia' : 'L/dia' }}
+                </strong>
+              </p>
+              <p class="escalas">
+                Conforto {{ eq.impacto_conforto_1a5 }}/5 · Flexibilidade
+                {{ eq.flexibilidade_1a5 }}/5 · Esforço {{ eq.esforco_1a5 }}/5
+              </p>
+            </mat-card-content>
+
+            <mat-card-actions>
+              <button mat-button type="button" (click)="abrirEdicaoEquipamento(eq)">Editar</button>
+              <button
+                mat-button
+                type="button"
+                class="excluir"
+                (click)="pedirExclusaoEquipamento(eq)"
+                [attr.aria-label]="'Remover ' + eq.nome"
+              >
+                Remover
+              </button>
+            </mat-card-actions>
+          </mat-card>
+        }
+      </div>
+    }
+  </section>
+}
