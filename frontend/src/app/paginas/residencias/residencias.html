@@ -1,0 +1,160 @@
+<div class="cabecalho">
+  <h1>Minhas residências</h1>
+  @if (!formularioAberto()) {
+    <button mat-flat-button type="button" (click)="abrirNova()" data-testid="nova-residencia">
+      <mat-icon aria-hidden="true">add</mat-icon>
+      Nova residência
+    </button>
+  }
+</div>
+
+<div aria-live="polite">
+  @if (retorno(); as r) {
+    <p [class]="r.tipo" [attr.role]="r.tipo === 'erro' ? 'alert' : null">{{ r.texto }}</p>
+  }
+</div>
+
+@if (formularioAberto()) {
+  <mat-card appearance="outlined" class="painel">
+    <h2>{{ editandoId() ? 'Editar residência' : 'Nova residência' }}</h2>
+    <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      <div class="grade">
+        <mat-form-field appearance="outline">
+          <mat-label>Nome da residência</mat-label>
+          <input matInput formControlName="nome" required />
+          @if (form.controls.nome.hasError('required')) {
+            <mat-error>Informe o nome da residência.</mat-error>
+          } @else if (form.controls.nome.hasError('minlength')) {
+            <mat-error>Use pelo menos 2 caracteres.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Moradores</mat-label>
+          <input matInput type="number" min="1" max="50" formControlName="numero_moradores" />
+          @if (form.controls.numero_moradores.invalid) {
+            <mat-error>Informe entre 1 e 50 moradores.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Meta de energia (kWh/dia)</mat-label>
+          <input
+            matInput
+            type="number"
+            step="0.01"
+            min="0"
+            formControlName="meta_energia_kwh_dia"
+          />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Tarifa de energia (R$/kWh)</mat-label>
+          <input
+            matInput
+            type="number"
+            step="0.01"
+            min="0.01"
+            formControlName="tarifa_energia_rs_kwh"
+          />
+          @if (form.controls.tarifa_energia_rs_kwh.invalid) {
+            <mat-error>A tarifa deve ser maior que zero.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Meta de água (L/dia)</mat-label>
+          <input matInput type="number" step="1" min="0" formControlName="meta_agua_litros_dia" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Tarifa de água (R$/m³)</mat-label>
+          <input
+            matInput
+            type="number"
+            step="0.01"
+            min="0.01"
+            formControlName="tarifa_agua_rs_m3"
+          />
+          @if (form.controls.tarifa_agua_rs_m3.invalid) {
+            <mat-error>A tarifa deve ser maior que zero.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="largo">
+          <mat-label>Perfil dos moradores (opcional)</mat-label>
+          <input matInput formControlName="perfil_morador" placeholder="Ex.: economia, conforto" />
+        </mat-form-field>
+      </div>
+
+      <div class="acoes">
+        <button mat-button type="button" (click)="cancelar()">Cancelar</button>
+        <button mat-flat-button type="submit" [disabled]="salvando()" data-testid="salvar-casa">
+          {{ salvando() ? 'Salvando...' : 'Salvar residência' }}
+        </button>
+      </div>
+    </form>
+  </mat-card>
+}
+
+@if (carregando()) {
+  <p>Carregando residências...</p>
+} @else if (residencias().length === 0) {
+  <mat-card appearance="outlined" class="painel vazio">
+    <p>Você ainda não cadastrou nenhuma residência.</p>
+    <button mat-stroked-button type="button" (click)="abrirNova()">
+      Cadastrar primeira residência
+    </button>
+  </mat-card>
+} @else {
+  <div class="cartoes">
+    @for (casa of residencias(); track casa.id) {
+      <mat-card appearance="outlined" class="cartao">
+        <mat-card-header>
+          <mat-icon matCardAvatar aria-hidden="true">house</mat-icon>
+          <mat-card-title>{{ casa.nome }}</mat-card-title>
+          <mat-card-subtitle>
+            {{ casa.numero_moradores }}
+            {{ casa.numero_moradores === 1 ? 'morador' : 'moradores' }}
+            @if (casa.perfil_morador) {
+              · {{ casa.perfil_morador }}
+            }
+          </mat-card-subtitle>
+        </mat-card-header>
+
+        <mat-card-content class="resumo">
+          <p class="recurso energia">
+            <mat-icon aria-hidden="true">bolt</mat-icon>
+            <span>
+              Meta: <strong>{{ casa.meta_energia_kwh_dia | number: '1.2-2' }} kWh/dia</strong> · R$
+              {{ casa.tarifa_energia_rs_kwh | number: '1.2-2' }}/kWh
+            </span>
+          </p>
+          <p class="recurso agua">
+            <mat-icon aria-hidden="true">water_drop</mat-icon>
+            <span>
+              Meta: <strong>{{ casa.meta_agua_litros_dia | number: '1.0-0' }} L/dia</strong> · R$
+              {{ casa.tarifa_agua_rs_m3 | number: '1.2-2' }}/m³
+            </span>
+          </p>
+        </mat-card-content>
+
+        <mat-card-actions class="acoes-cartao">
+          <a mat-flat-button [routerLink]="['/residencias', casa.id]">
+            Equipamentos e prioridades
+          </a>
+          <button mat-button type="button" (click)="abrirEdicao(casa)">Editar</button>
+          <button
+            mat-button
+            type="button"
+            class="excluir"
+            (click)="pedirExclusao(casa)"
+            [attr.aria-label]="'Excluir ' + casa.nome"
+          >
+            Excluir
+          </button>
+        </mat-card-actions>
+      </mat-card>
+    }
+  </div>
+}

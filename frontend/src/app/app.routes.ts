@@ -50,9 +50,19 @@ export const routes: Routes = [
         title: 'Meu perfil · Agente de Economia',
         loadComponent: () => import('./paginas/perfil').then((m) => m.Perfil),
       },
+      {
+        path: 'residencias',
+        title: 'Minhas residências · Agente de Economia',
+        loadComponent: () => import('./paginas/residencias/residencias').then((m) => m.Residencias),
+      },
+      {
+        path: 'residencias/:id',
+        title: 'Equipamentos e prioridades · Agente de Economia',
+        loadComponent: () =>
+          import('./paginas/residencias/residencia-detalhe').then((m) => m.ResidenciaDetalhe),
+      },
       // Seções do menu ainda não construídas: página provisória em vez de 404.
       ...[
-        ['residencias', 'Minhas residências'],
         ['recomendacoes', 'Recomendações'],
         ['admin/usuarios', 'Usuários'],
         ['admin/categorias', 'Categorias'],
