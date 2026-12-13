@@ -88,6 +88,27 @@ class EstrategiaEnergia(EstrategiaRecurso):
         return self.ACOES.get(oportunidade.categoria, self.ACAO_PADRAO)
 
 
+class EstrategiaAgua(EstrategiaRecurso):
+    recurso = Recurso.AGUA
+    ACOES: ClassVar[dict[str, str]] = {
+        "banho": "Reduzir a duração do banho e fechar o registro ao se ensaboar.",
+        "banheiro": (
+            "Fechar a torneira ao escovar os dentes e usar o acionamento econômico da descarga."
+        ),
+        "cozinha": ("Ensaboar toda a louça com a torneira fechada e enxaguar de uma só vez."),
+        "lavanderia": (
+            "Juntar roupas para lavar com carga máxima e reaproveitar a água do enxágue."
+        ),
+        "jardim": (
+            "Regar as plantas no início da manhã ou à noite com regador e varrer a calçada."
+        ),
+    }
+    ACAO_PADRAO = "Reduzir o tempo de abertura e evitar desperdícios de água."
+
+    def descricao_acao(self, oportunidade: Oportunidade) -> str:
+        return self.ACOES.get(oportunidade.categoria, self.ACAO_PADRAO)
+
+
 class FabricaEstrategia:
     """Registro imutável (Simple Factory / Registry) que cria a estratégia de cada recurso.
 
@@ -121,4 +142,4 @@ class FabricaEstrategia:
         return estrategia(calculadora=calculadora)
 
 
-FABRICA_PADRAO = FabricaEstrategia([EstrategiaEnergia])
+FABRICA_PADRAO = FabricaEstrategia([EstrategiaEnergia, EstrategiaAgua])

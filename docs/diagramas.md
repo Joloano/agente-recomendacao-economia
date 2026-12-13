@@ -284,6 +284,7 @@ classDiagram
         +descricao_acao(oportunidade)* str
     }
     class EstrategiaEnergia
+    class EstrategiaAgua
     class RegraElegibilidade {
         <<abstract · Chain of Responsibility>>
         +encadear(proxima) RegraElegibilidade
@@ -322,6 +323,7 @@ classDiagram
     AgenteRecomendador --> CalculadoraUtilidade
     FabricaEstrategia ..> EstrategiaRecurso : cria
     EstrategiaRecurso <|-- EstrategiaEnergia
+    EstrategiaRecurso <|-- EstrategiaAgua
     EstrategiaRecurso --> RegraElegibilidade
     EstrategiaRecurso --> CalculadoraUtilidade
     RegraElegibilidade <|-- RegraReducaoUso

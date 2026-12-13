@@ -7,6 +7,7 @@ e Chain of Responsibility (regras de elegibilidade).
 
 from app.agente.agente import AgenteRecomendador
 from app.agente.calculadora import CalculadoraUtilidade
+from app.agente.consumo import consumo_diario_estimado, valor_economia_rs
 from app.agente.dominio import (
     Criterio,
     ErroAgente,
@@ -19,6 +20,7 @@ from app.agente.dominio import (
 )
 from app.agente.estrategias import (
     FABRICA_PADRAO,
+    EstrategiaAgua,
     EstrategiaEnergia,
     EstrategiaRecurso,
     FabricaEstrategia,
@@ -38,6 +40,7 @@ __all__ = [
     "ErroAgente",
     "Essencialidade",
     "EstadoSimulacao",
+    "EstrategiaAgua",
     "EstrategiaEnergia",
     "EstrategiaRecurso",
     "FabricaEstrategia",
@@ -49,4 +52,6 @@ __all__ = [
     "Recurso",
     "RegistroFeedback",
     "Resposta",
+    "consumo_diario_estimado",
+    "valor_economia_rs",
 ]
