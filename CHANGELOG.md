@@ -10,6 +10,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Repositório reorganizado em monorepo: `backend/`, `frontend/`, `docs/` e `legado/` (agente de terminal original, agora executável de qualquer pasta).
 
 ### Adicionado
+- Revogação de token no logout (`POST /api/v1/auth/sair`): tabela `token_revogado` (migração Alembic) que invalida o `jti` do JWT atual até a expiração e limpa registros vencidos; o botão Sair do Angular chama a rota antes de limpar a sessão local.
 - Painel de administração no Angular (`/admin`, `/admin/usuarios`, `/admin/categorias`, `/admin/simulacoes`): indicadores globais (usuários, residências, equipamentos e economia aceita), gestão de usuários (com atalho para residências do cliente), gestão de categorias e consulta de simulações e feedbacks.
 - API do painel de administração (parte da #39): `GET /api/v1/admin/dashboard` (usuários, residências, equipamentos por recurso, simulações, recomendações aceitas/rejeitadas e economia aceita em kWh/dia e L/dia) e `GET /api/v1/admin/simulacoes` (simulações de todos os clientes, paginadas, com filtros por residência e status), só para admin.
 - Tela de recomendações e simulação no Angular (`/recomendacoes`): seleção de residência e recurso (`energia`, `agua` ou `ambos`), progresso visual até a meta diária por recurso, cartões ordenados por utilidade com notas 1–5, economia em kWh/L e R$ e ação recomendada, botões *Aceitar* e *Rejeitar* com atualização reativa sem recarregar, encerramento manual com resumo mensal e histórico de simulações da residência.

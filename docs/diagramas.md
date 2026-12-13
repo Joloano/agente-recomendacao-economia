@@ -118,7 +118,8 @@ erDiagram
 
 **Tabela auxiliar** (sem relacionamentos): `tentativa_acesso (id, acao, chave, momento)` guarda,
 por no máximo a janela do limite, um HMAC do e-mail ou do IP de cada tentativa de login ou cadastro
-(#137). Nunca guarda o valor em claro.
+(#137). Nunca guarda o valor em claro. `token_revogado (id, jti, expira_em, revogado_em)` guarda os
+identificadores de JWTs encerrados em `POST /api/v1/auth/sair` até a expiração (#149).
 
 **Integridade garantida pelo banco**
 
