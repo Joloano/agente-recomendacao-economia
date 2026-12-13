@@ -147,6 +147,20 @@ por no máximo a janela do limite, um HMAC do e-mail ou do IP de cada tentativa 
 - Categoria (`/api/v1/admin/categorias`, só admin; leitura em `/api/v1/categorias`) usada por
   qualquer equipamento, mesmo removido, não pode ser excluída nem trocar de recurso (409).
 
+**Regras da API de simulações, recomendações e feedback (#34)**
+
+- `POST /api/v1/residencias/{id}/simulacoes` inicia uma simulação (`energia`, `agua` ou `ambos`)
+  usando os equipamentos ativos da residência e os pesos de preferência (ou `0,25` equilibrados se
+  não definidos). O índice parcial garante no máximo uma simulação ativa por residência (409). Se
+  não houver recomendações elegíveis, a simulação já nasce `encerrada`.
+- `GET /api/v1/simulacoes/{id}` e `GET /api/v1/simulacoes/{id}/recomendacoes` devolvem o placar
+  (aceitas, rejeitadas, pendentes), as notas 1–5, a utilidade e a economia diária e mensal (30 dias)
+  na unidade do recurso e em R$. `GET /api/v1/residencias/{id}/simulacoes` lista o histórico paginado.
+- `POST /api/v1/recomendacoes/{id}/feedback` trava a simulação e a recomendação (`SELECT … FOR UPDATE`),
+  recusa feedback repetido ou simulação encerrada com 409, atualiza o consumo estimado pelo núcleo
+  do agente, persiste `Feedback` e encerra automaticamente quando não restam pendentes.
+- `POST /api/v1/simulacoes/{id}/encerrar` encerra a simulação ativa com o resumo diário e mensal (409 se já encerrada).
+
 ## Diagrama de classes (backend Python)
 
 ```mermaid
@@ -229,7 +243,7 @@ classDiagram
         +excluir(Usuario, residencia_id, id) soft_delete
     }
     class ServicoCategorias
-    class SimulacaoService
+    class ServicoSimulacoes
     class AuthService {
         +autenticar(email, senha) Token
         +exigir_admin(Usuario)
@@ -247,7 +261,7 @@ classDiagram
     EstrategiaRecurso <|-- EstrategiaAgua
     AgenteRecomendador o-- EstrategiaRecurso
     AgenteRecomendador --> CalculadoraUtilidade
-    SimulacaoService --> AgenteRecomendador
+    ServicoSimulacoes --> AgenteRecomendador
     UsuarioService --> AuthService
     ServicoEquipamentos --> Equipamento
     ServicoEquipamentos --> Categoria
