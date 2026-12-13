@@ -9,6 +9,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 
+import { AutenticacaoService } from '../core/autenticacao.service';
 import { SessaoService } from '../core/sessao.service';
 import { ITENS_NAVEGACAO } from './navegacao';
 
@@ -29,6 +30,7 @@ import { ITENS_NAVEGACAO } from './navegacao';
   styleUrl: './shell.scss',
 })
 export class Shell {
+  private readonly autenticacao = inject(AutenticacaoService);
   private readonly sessao = inject(SessaoService);
   private readonly router = inject(Router);
   private readonly conteudo = viewChild.required<ElementRef<HTMLElement>>('conteudo');
@@ -46,8 +48,9 @@ export class Shell {
   );
 
   sair(): void {
-    this.sessao.encerrar();
-    void this.router.navigateByUrl('/entrar');
+    this.autenticacao.sair().subscribe(() => {
+      void this.router.navigateByUrl('/entrar');
+    });
   }
 
   /** Leva o foco ao conteúdo sem mudar a URL (um href="#..." recarregaria a SPA por causa do <base>). */
