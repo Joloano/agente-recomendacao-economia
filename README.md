@@ -84,7 +84,7 @@ docker compose up --build
   reload da API e publica as portas da API e do banco.
 - Em produção, use só o arquivo principal: `docker compose -f docker-compose.yml up -d`.
 - Para o hot reload do frontend, rode `npm start` em `frontend/`.
-- Dados iniciais (seed, disponível com a #27): `docker compose run --rm api python -m app.seed`.
+- Dados iniciais (seed idempotente): `docker compose run --rm api python -m app.seed`.
 - O admin inicial é criado a partir das variáveis `ADMIN_EMAIL` e `ADMIN_SENHA` do `.env`.
 
 ## Versão original (terminal)
