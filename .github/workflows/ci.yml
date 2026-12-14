@@ -149,6 +149,39 @@ jobs:
         run: npx prettier --check src
       - if: steps.existe.outputs.sim == 'true'
         run: npm run test:coverage
+      - name: Exigir cobertura mínima de 80%
+        if: steps.existe.outputs.sim == 'true'
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            function findSummary(dir) {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  const found = findSummary(full);
+                  if (found) return found;
+                } else if (entry.name === "coverage-summary.json") {
+                  return full;
+                }
+              }
+              return null;
+            }
+            const file = findSummary("coverage");
+            if (!file) { console.error("coverage-summary.json não encontrado"); process.exit(1); }
+            const { total } = JSON.parse(fs.readFileSync(file, "utf8"));
+            for (const key of ["statements", "branches", "lines"]) {
+              const pct = total[key].pct;
+              console.log(`${key}: ${pct}%`);
+              if (pct < 80) { console.error(`Cobertura de ${key} (${pct}%) abaixo de 80%`); process.exit(1); }
+            }
+          '
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.existe.outputs.sim == 'true'
+        with:
+          name: cobertura-frontend
+          path: frontend/coverage/
+          if-no-files-found: ignore
       - if: steps.existe.outputs.sim == 'true'
         run: npx ng build --configuration production
 
