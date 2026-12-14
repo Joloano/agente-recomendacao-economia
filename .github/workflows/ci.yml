@@ -148,7 +148,7 @@ jobs:
       - if: steps.existe.outputs.sim == 'true'
         run: npx prettier --check src
       - if: steps.existe.outputs.sim == 'true'
-        run: npm test -- --watch=false
+        run: npm run test:coverage
       - if: steps.existe.outputs.sim == 'true'
         run: npx ng build --configuration production
 

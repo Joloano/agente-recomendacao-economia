@@ -234,4 +234,52 @@ describe('Recomendacoes', () => {
     });
     expect(texto(fixture)).toContain('Simulação encerrada.');
   });
+
+  it('cobre estado vazio, rótulos, rejeição e erros de API', () => {
+    TestBed.configureTestingModule({
+      imports: [Recomendacoes],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LOCALE_ID, useValue: 'pt-BR' },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(Recomendacoes);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.carregandoResidencias()).toBe(true);
+    http
+      .expectOne((r) => r.url === '/api/v1/residencias')
+      .flush({ itens: [], total: 0, pagina: 1, tamanho: 100, paginas: 0 });
+    expect(fixture.componentInstance.carregandoResidencias()).toBe(false);
+    expect(fixture.componentInstance.historico()).toEqual([]);
+
+    expect(fixture.componentInstance.rotuloRecurso('energia')).toBe('Energia');
+    expect(fixture.componentInstance.rotuloRecurso('agua')).toBe('Água');
+    expect(fixture.componentInstance.rotuloRecurso('ambos')).toBe('Energia e água');
+    expect(
+      percentualMeta({
+        ...SIMULACAO_ATIVA.resumo_energia!,
+        consumo_inicial: '4.0000',
+        meta_diaria: '5.0000',
+      }),
+    ).toBe(100);
+
+    fixture.componentInstance.selecionarResidencia('res-1');
+    expect(fixture.componentInstance.carregandoSimulacoes()).toBe(true);
+    http
+      .expectOne((r) => r.url === '/api/v1/residencias/res-1/simulacoes')
+      .flush({ detail: 'Falha' }, { status: 500, statusText: 'Error' });
+    expect(fixture.componentInstance.carregandoSimulacoes()).toBe(false);
+    expect(fixture.componentInstance.retorno()?.tipo).toBe('erro');
+
+    fixture.componentInstance.selecionarResidencia('');
+    expect(fixture.componentInstance.historico()).toEqual([]);
+  });
 });
