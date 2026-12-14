@@ -11,10 +11,11 @@ from app.modelos.base import Base, ComId, tipo_enum
 class FinalidadeToken(StrEnum):
     VERIFICACAO_EMAIL = "verificacao_email"
     RECUPERACAO_SENHA = "recuperacao_senha"
+    REVERSAO_EMAIL = "reversao_email"
 
 
 class TokenConta(ComId, Base):
-    """Token de uso único enviado por e-mail (verificação de e-mail e recuperação de senha).
+    """Token de uso único enviado por e-mail (verificação, recuperação de senha e reversão).
 
     Só o hash SHA-256 fica no banco: quem ler a tabela não consegue usar os links.
     """

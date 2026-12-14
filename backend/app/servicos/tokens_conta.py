@@ -18,6 +18,7 @@ from app.modelos import FinalidadeToken, TokenConta, Usuario
 VALIDADE = {
     FinalidadeToken.VERIFICACAO_EMAIL: timedelta(hours=24),
     FinalidadeToken.RECUPERACAO_SENHA: timedelta(minutes=30),
+    FinalidadeToken.REVERSAO_EMAIL: timedelta(days=7),
 }
 CHANCE_LIMPEZA = 0.05
 MENSAGEM_INVALIDO = "Este link é inválido ou expirou. Peça um novo."
@@ -41,7 +42,8 @@ class ServicoTokensConta:
         A linha do usuário é travada: dois pedidos simultâneos não deixam dois links válidos.
         """
         self._sessao.execute(select(Usuario.id).where(Usuario.id == usuario.id).with_for_update())
-        self.invalidar(usuario, finalidade, confirmar=False)
+        alvo_invalidacao = email_alvo if finalidade is FinalidadeToken.REVERSAO_EMAIL else None
+        self.invalidar(usuario, finalidade, email_alvo=alvo_invalidacao, confirmar=False)
         token = secrets.token_urlsafe(32)  # 256 bits
         self._sessao.add(
             TokenConta(
@@ -60,12 +62,22 @@ class ServicoTokensConta:
         return token
 
     def invalidar(
-        self, usuario: Usuario, finalidade: FinalidadeToken | None = None, *, confirmar: bool = True
+        self,
+        usuario: Usuario,
+        finalidade: FinalidadeToken | None = None,
+        *,
+        email_alvo: str | None = None,
+        exceto: FinalidadeToken | None = None,
+        confirmar: bool = True,
     ) -> None:
-        """Invalida os links pendentes (de uma finalidade ou de todas)."""
+        """Invalida os links pendentes (filtrando opcionalmente por finalidade/endereço)."""
         condicoes = [TokenConta.usuario_id == usuario.id, TokenConta.usado_em.is_(None)]
         if finalidade is not None:
             condicoes.append(TokenConta.finalidade == finalidade)
+        if email_alvo is not None:
+            condicoes.append(TokenConta.email_alvo == email_alvo)
+        if exceto is not None:
+            condicoes.append(TokenConta.finalidade != exceto)
         self._sessao.execute(update(TokenConta).where(*condicoes).values(usado_em=func.now()))
         if confirmar:
             self._sessao.commit()
@@ -82,6 +94,14 @@ class ServicoTokensConta:
         if travar:
             consulta = consulta.with_for_update()
         return self._sessao.scalars(consulta).one_or_none()
+
+    def obter_ativo(self, token: str, finalidade: FinalidadeToken) -> tuple[Usuario, TokenConta]:
+        """Só consulta (sem consumir): permite validar a nova senha antes de gastar o link."""
+        registro = self._buscar(token, finalidade, travar=False)
+        usuario = self._sessao.get(Usuario, registro.usuario_id) if registro else None
+        if registro is None or usuario is None or not usuario.ativo:
+            raise TokenContaInvalido(MENSAGEM_INVALIDO)
+        return usuario, registro
 
     def dono(self, token: str, finalidade: FinalidadeToken) -> Usuario:
         """Só consulta (sem consumir): permite validar a nova senha antes de gastar o link."""

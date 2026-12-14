@@ -11,6 +11,7 @@ import { SessaoService, UsuarioSessao } from '../../core/sessao.service';
 
 import { EsqueciSenha } from './esqueci-senha';
 import { RedefinirSenha } from './redefinir-senha';
+import { ReverterEmail } from './reverter-email';
 import { VerificarEmail } from './verificar-email';
 
 const TOKEN = 'a'.repeat(43);
@@ -279,5 +280,40 @@ describe('Rotas reais', () => {
     await harness.navigateByUrl('/');
 
     expect(TestBed.inject(Router).url).toBe('/entrar');
+  });
+});
+
+describe('ReverterEmail', () => {
+  it('recusa senhas diferentes, envia reversão e exibe erro da API', () => {
+    const { fixture, http } = montar(ReverterEmail, TOKEN);
+
+    fixture.componentInstance.formulario.setValue({
+      senha: 'nova frase segura 123',
+      confirmacao: 'outra frase diferente',
+    });
+    fixture.componentInstance.salvar();
+    http.expectNone('/api/v1/auth/email/reverter');
+
+    fixture.componentInstance.formulario.setValue({
+      senha: 'nova frase segura 123',
+      confirmacao: 'nova frase segura 123',
+    });
+    fixture.componentInstance.salvar();
+    const req = http.expectOne('/api/v1/auth/email/reverter');
+    expect(req.request.body).toEqual({
+      token: TOKEN,
+      nova_senha: 'nova frase segura 123',
+    });
+    req.flush(
+      { detail: 'Link inválido ou expirado.' },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    expect(texto(fixture)).toContain('Link inválido ou expirado.');
+
+    fixture.componentInstance.salvar();
+    http
+      .expectOne('/api/v1/auth/email/reverter')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    expect(texto(fixture)).toContain('E-mail restaurado');
   });
 });

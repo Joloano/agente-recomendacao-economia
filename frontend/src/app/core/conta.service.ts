@@ -20,4 +20,8 @@ export class ContaService {
   redefinirSenha(token: string, novaSenha: string): Observable<void> {
     return this.api.post<void>('auth/senha/redefinir', { token, nova_senha: novaSenha });
   }
+
+  reverterEmail(token: string, novaSenha: string): Observable<void> {
+    return this.api.post<void>('auth/email/reverter', { token, nova_senha: novaSenha });
+  }
 }

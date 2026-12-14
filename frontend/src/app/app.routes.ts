@@ -25,6 +25,11 @@ export const routes: Routes = [
         'Nova senha',
         () => import('./paginas/conta/redefinir-senha').then((m) => m.RedefinirSenha),
       ],
+      [
+        'reverter-email',
+        'Desfazer troca de e-mail',
+        () => import('./paginas/conta/reverter-email').then((m) => m.ReverterEmail),
+      ],
     ] as const
   ).map(([path, titulo, loadComponent]) => ({
     path,

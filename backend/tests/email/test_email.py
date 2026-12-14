@@ -74,6 +74,17 @@ def test_nome_com_html_e_escapado(servico: ServicoEmail) -> None:
             ),
             ["Meta ultrapassada", "Hoje: 9,2 kWh"],
         ),
+        (
+            lambda s: s.reversao_email(
+                "a@x.com", "Ana", "novo@x.com", "https://app.exemplo.com/rev#token=abc", 7
+            ),
+            [
+                "Seu e-mail foi alterado",
+                "novo@x.com",
+                "https://app.exemplo.com/rev#token=abc",
+                "7 dias",
+            ],
+        ),
     ],
 )
 def test_cada_modelo_traz_o_essencial(

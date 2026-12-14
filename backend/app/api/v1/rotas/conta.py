@@ -114,15 +114,30 @@ def solicitar_verificacao(
         422: {"description": "Link inválido ou expirado"},
     },
 )
-def confirmar_verificacao(dados: ConfirmacaoToken, sessao: SessaoDep) -> UsuarioSaida:
+def confirmar_verificacao(
+    dados: ConfirmacaoToken,
+    sessao: SessaoDep,
+    config: ConfigDep,
+    email: EmailDep,
+    tarefas: BackgroundTasks,
+) -> UsuarioSaida:
     usuario, registro = ServicoTokensConta(sessao).consumir(
         dados.token, FinalidadeToken.VERIFICACAO_EMAIL
     )
     if usuario.email_pendente and registro.email_alvo == usuario.email_pendente:
         try:
-            ServicoUsuarios(sessao).aplicar_email_pendente(usuario)
+            email_anterior = ServicoUsuarios(sessao).aplicar_email_pendente(usuario)
         except Conflito:
             raise Conflito("Este e-mail passou a ser usado por outra conta.") from None
+        token_reversao = ServicoTokensConta(sessao).emitir(
+            usuario, FinalidadeToken.REVERSAO_EMAIL, email_anterior
+        )
+        dias = int(VALIDADE[FinalidadeToken.REVERSAO_EMAIL].total_seconds() // 86400)
+        link = f"{config.url_frontend}/reverter-email#token={token_reversao}"
+        tarefas.add_task(
+            email.enviar,
+            email.reversao_email(email_anterior, usuario.nome, usuario.email, link, dias),
+        )
     elif registro.email_alvo == usuario.email:
         ServicoUsuarios(sessao).marcar_email_verificado(usuario)
     else:
@@ -200,4 +215,41 @@ def redefinir_senha(
     servico.marcar_email_verificado(usuario, confirmar=False)
     servico.definir_senha(usuario, dados.nova_senha)
     avisar(usuario, usuario.email, "Sua senha foi alterada", config, email, tarefas)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/email/reverter",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Desfaz uma troca de e-mail confirmada e define nova senha (válido por 7 dias)",
+    responses={
+        409: {"description": "O e-mail antigo passou a ser usado por outra conta"},
+        422: {"description": "Link inválido ou expirado, ou senha fraca"},
+    },
+)
+def reverter_troca_email(
+    dados: RedefinicaoSenha,
+    sessao: SessaoDep,
+    config: ConfigDep,
+    email: EmailDep,
+    tarefas: BackgroundTasks,
+) -> Response:
+    servico_tokens = ServicoTokensConta(sessao)
+    _, previa = servico_tokens.obter_ativo(dados.token, FinalidadeToken.REVERSAO_EMAIL)
+    if not previa.email_alvo:
+        raise TokenContaInvalido(MENSAGEM_INVALIDO)
+    validar_senha(dados.nova_senha, previa.email_alvo)
+    usuario, registro = servico_tokens.consumir(dados.token, FinalidadeToken.REVERSAO_EMAIL)
+    if not registro.email_alvo:
+        sessao.rollback()
+        raise TokenContaInvalido(MENSAGEM_INVALIDO)
+    ServicoUsuarios(sessao).reverter_email(usuario, registro.email_alvo, dados.nova_senha)
+    avisar(
+        usuario,
+        usuario.email,
+        "Troca de e-mail desfeita e senha alterada",
+        config,
+        email,
+        tarefas,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
