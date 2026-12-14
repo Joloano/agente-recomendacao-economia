@@ -1,0 +1,9 @@
+Olá, {{ nome }}!
+
+O endereço de e-mail da sua conta foi alterado para {{ novo_email }}.
+
+Se não foi você, restaure este endereço, encerre as sessões abertas e defina uma nova senha em:
+{{ link }}
+
+O link vale por {{ validade_dias }} dias e só pode ser usado uma vez.
+Se foi você quem fez a alteração, ignore este aviso.

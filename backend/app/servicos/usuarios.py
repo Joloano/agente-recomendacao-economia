@@ -13,7 +13,7 @@ from app.core.erros import Conflito, DadosRecusados, NaoAutenticado, NaoEncontra
 from app.core.seguranca import SenhaFraca, gerar_hash, validar_politica_senha, verificar_senha
 from app.esquemas.paginacao import ParametrosPagina
 from app.esquemas.usuarios import PerfilAtualizacao, TrocaSenha, UsuarioAtualizacaoAdmin
-from app.modelos import Papel, Usuario
+from app.modelos import FinalidadeToken, Papel, Usuario
 from app.servicos.tokens_conta import ServicoTokensConta
 
 MENSAGEM_EMAIL_EM_USO = "Este e-mail já está cadastrado."
@@ -126,7 +126,7 @@ class ServicoUsuarios:
             # os links antigos caem e as sessões do usuário são derrubadas.
             usuario.email_verificado_em = None
             usuario.email_pendente = None
-            self._revogar_credenciais(usuario)
+            self._revogar_credenciais(usuario, incluir_reversao=True)
         for campo, valor in dados.model_dump(exclude_unset=True).items():
             setattr(usuario, campo, valor)
         self._confirmar()
@@ -182,16 +182,28 @@ class ServicoUsuarios:
         self._confirmar()
         return novo_email
 
-    def aplicar_email_pendente(self, usuario: Usuario) -> None:
+    def aplicar_email_pendente(self, usuario: Usuario) -> str:
         """O novo endereço confirmou: passa a valer, derruba as sessões e os links antigos."""
         assert usuario.email_pendente  # noqa: S101 - garantido por quem chama
+        email_anterior = usuario.email
+        novo_email = usuario.email_pendente
         # Revoga primeiro: o UPDATE da versão dispara um flush, e a troca de e-mail precisa
         # chegar ao banco só no `_confirmar`, que transforma o conflito de e-mail em 409.
         self._revogar_credenciais(usuario)
-        usuario.email = usuario.email_pendente
+        usuario.email = novo_email
         usuario.email_pendente = None
         usuario.email_verificado_em = datetime.now(UTC)
         self._confirmar()
+        return email_anterior
+
+    def reverter_email(self, usuario: Usuario, email_antigo: str, nova_senha: str) -> None:
+        """Desfaz troca de e-mail confirmada, grava nova senha e derruba sessões e links."""
+        self._revogar_credenciais(usuario, incluir_reversao=True)
+        usuario.email = email_antigo
+        usuario.email_pendente = None
+        usuario.email_verificado_em = datetime.now(UTC)
+        usuario.senha_hash = gerar_hash(nova_senha)
+        self._confirmar("Este e-mail passou a ser usado por outra conta.")
 
     def marcar_email_verificado(self, usuario: Usuario, *, confirmar: bool = True) -> None:
         usuario.email_verificado_em = usuario.email_verificado_em or datetime.now(UTC)
@@ -216,7 +228,7 @@ class ServicoUsuarios:
         self._revogar_credenciais(usuario)
         self._sessao.commit()
 
-    def _revogar_credenciais(self, usuario: Usuario) -> None:
+    def _revogar_credenciais(self, usuario: Usuario, *, incluir_reversao: bool = False) -> None:
         """Sobe a versão no próprio banco (atômico) e invalida os links pendentes.
 
         O UPDATE atômico evita que duas trocas simultâneas gravem a mesma versão. Ele também
@@ -230,4 +242,5 @@ class ServicoUsuarios:
             .returning(Usuario.versao_credenciais)
         ).scalar_one()
         set_committed_value(usuario, "versao_credenciais", nova_versao)
-        ServicoTokensConta(self._sessao).invalidar(usuario, confirmar=False)
+        exceto = None if incluir_reversao else FinalidadeToken.REVERSAO_EMAIL
+        ServicoTokensConta(self._sessao).invalidar(usuario, exceto=exceto, confirmar=False)

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block previa %}O e-mail da sua conta foi alterado. Se não foi você, desfaça a troca.{% endblock %}
+{% block conteudo %}
+<p>Olá, {{ nome }}!</p>
+<p>O endereço de e-mail da sua conta foi alterado para <strong>{{ novo_email }}</strong>.</p>
+<p>Se não foi você, use o botão abaixo para restaurar este endereço, encerrar as sessões abertas e definir uma nova senha:</p>
+{% with rotulo="Desfazer troca de e-mail" %}{% include "_botao.html" %}{% endwith %}
+<p>O link vale por {{ validade_dias }} dias e só pode ser usado uma vez.
+Se foi você quem fez a alteração, ignore este aviso.</p>
+{% endblock %}

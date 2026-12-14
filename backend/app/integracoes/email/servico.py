@@ -95,3 +95,16 @@ class ServicoEmail:
         return self.montar(
             "alerta", para, titulo, nome=nome, titulo=titulo, descricao=descricao, link=link
         )
+
+    def reversao_email(
+        self, para: str, nome: str, novo_email: str, link: str, validade_dias: int
+    ) -> Mensagem:
+        return self.montar(
+            "reversao_email",
+            para,
+            "Seu e-mail foi alterado",
+            nome=nome,
+            novo_email=novo_email,
+            link=link,
+            validade_dias=validade_dias,
+        )

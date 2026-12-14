@@ -29,6 +29,7 @@ SENHA = "uma senha bem longa"
 NOVA = "outra frase bem comprida"
 VERIFICACAO = "Confirme seu e-mail"
 RECUPERACAO = "Redefinição de senha"
+REVERSAO = "Seu e-mail foi alterado"
 
 
 @pytest.fixture
@@ -79,6 +80,13 @@ def _confirmar(cliente: TestClient, token: str) -> int:
 def _redefinir(cliente: TestClient, token: str, senha: str = NOVA) -> int:
     resposta = cliente.post(
         "/api/v1/auth/senha/redefinir", json={"token": token, "nova_senha": senha}
+    )
+    return int(resposta.status_code)
+
+
+def _reverter(cliente: TestClient, token: str, senha: str = NOVA) -> int:
+    resposta = cliente.post(
+        "/api/v1/auth/email/reverter", json={"token": token, "nova_senha": senha}
     )
     return int(resposta.status_code)
 
@@ -325,3 +333,83 @@ def test_troca_de_email_pelo_admin_derruba_sessoes_e_links(
     assert resposta.json()["email_verificado_em"] is None
     assert cliente.get("/api/v1/auth/eu", headers=sessao_da_ana).status_code == 401
     assert _redefinir(cliente, recuperacao) == 422
+
+
+# ---------- reversão de troca de e-mail ----------
+def test_reversao_de_troca_de_email_dentro_do_prazo(
+    cliente: TestClient, caixa: EnviadorMemoria, ana: Usuario
+) -> None:
+    h = _auth(cliente, ana.email)
+    assert _pedir_troca(cliente, h, "invasor@exemplo.com") == 200
+    assert _confirmar(cliente, _token(caixa, VERIFICACAO, "invasor@exemplo.com")) == 200
+
+    token_rev = _token(caixa, REVERSAO, "ana@exemplo.com")
+    sessao_invasor = _auth(cliente, "invasor@exemplo.com")
+    cliente.post("/api/v1/auth/senha/esqueci", json={"email": "invasor@exemplo.com"})
+    rec_invasor = _token(caixa, RECUPERACAO, "invasor@exemplo.com")
+
+    assert _reverter(cliente, token_rev, "1234567890") == 422  # senha fraca não gasta o link
+    assert _reverter(cliente, token_rev, NOVA) == 204
+    assert _reverter(cliente, token_rev, NOVA) == 422  # uso único
+
+    assert cliente.get("/api/v1/auth/eu", headers=sessao_invasor).status_code == 401
+    assert _redefinir(cliente, rec_invasor) == 422
+    assert (
+        cliente.post(
+            "/api/v1/auth/login",
+            data={"username": "invasor@exemplo.com", "password": NOVA},
+        ).status_code
+        == 401
+    )
+    eu = cliente.get("/api/v1/auth/eu", headers=_auth(cliente, "ana@exemplo.com", NOVA))
+    assert eu.status_code == 200
+    assert eu.json()["email"] == "ana@exemplo.com"
+
+
+def test_reversao_de_troca_expirada_e_recusada(
+    cliente: TestClient, caixa: EnviadorMemoria, ana: Usuario, sessao: Session
+) -> None:
+    h = _auth(cliente, ana.email)
+    _pedir_troca(cliente, h, "novo@exemplo.com")
+    _confirmar(cliente, _token(caixa, VERIFICACAO, "novo@exemplo.com"))
+    token_rev = _token(caixa, REVERSAO, "ana@exemplo.com")
+
+    sessao.execute(update(TokenConta).values(expira_em=func.now() - timedelta(seconds=1)))
+    assert _reverter(cliente, token_rev, NOVA) == 422
+
+
+def test_reversao_funciona_mesmo_apos_nova_troca_de_email_e_senha(
+    cliente: TestClient, caixa: EnviadorMemoria, ana: Usuario
+) -> None:
+    h1 = _auth(cliente, ana.email)
+    _pedir_troca(cliente, h1, "inv1@exemplo.com")
+    _confirmar(cliente, _token(caixa, VERIFICACAO, "inv1@exemplo.com"))
+    rev_original = _token(caixa, REVERSAO, "ana@exemplo.com")
+
+    h2 = _auth(cliente, "inv1@exemplo.com")
+    cliente.post(
+        "/api/v1/usuarios/eu/senha",
+        json={"senha_atual": SENHA, "nova_senha": NOVA},
+        headers=h2,
+    )
+    h3 = _auth(cliente, "inv1@exemplo.com", NOVA)
+    assert (
+        cliente.patch(
+            "/api/v1/usuarios/eu",
+            json={"email": "inv2@exemplo.com", "senha_atual": NOVA},
+            headers=h3,
+        ).status_code
+        == 200
+    )
+    _confirmar(cliente, _token(caixa, VERIFICACAO, "inv2@exemplo.com"))
+    rev_intermediario = _token(caixa, REVERSAO, "inv1@exemplo.com")
+
+    assert _reverter(cliente, rev_original, "nova frase segura da ana") == 204
+    assert _reverter(cliente, rev_intermediario, "outra frase qualquer") == 422
+    assert (
+        cliente.get(
+            "/api/v1/auth/eu",
+            headers=_auth(cliente, "ana@exemplo.com", "nova frase segura da ana"),
+        ).json()["email"]
+        == "ana@exemplo.com"
+    )
