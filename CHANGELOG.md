@@ -11,6 +11,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Repositório reorganizado em monorepo: `backend/`, `frontend/`, `docs/` e `legado/` (agente de terminal original, agora executável de qualquer pasta).
 
 ### Adicionado
+- Link de reversão de troca de e-mail válido por 7 dias (`POST /api/v1/auth/email/reverter` e tela `/reverter-email`): ao confirmar um novo e-mail, o endereço anterior recebe um link de uso único que restaura o e-mail original, derruba sessões abertas e define uma nova senha.
 - Documentação do roadmap público (`MVP`, `v1.1` e `v2.0`) no `README.md` e das regras de triagem e revisão quinzenal do quadro Kanban em `CONTRIBUTING.md`.
 - Registros de Decisão de Arquitetura (ADRs) em `docs/adr/`: modelo (`0000`), índice (`README.md`) e decisões `0002` a `0008` (FastAPI/SQLAlchemy, PostgreSQL, Angular, JWT/Argon2id, licença proprietária, estratégia por recurso e integrações Home Assistant/Alexa).
 - Revogação de token no logout (`POST /api/v1/auth/sair`): tabela `token_revogado` (migração Alembic) que invalida o `jti` do JWT atual até a expiração e limpa registros vencidos; o botão Sair do Angular chama a rota antes de limpar a sessão local.

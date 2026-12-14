@@ -32,7 +32,7 @@ erDiagram
     TOKEN_CONTA {
         uuid id PK
         uuid usuario_id FK
-        enum finalidade "verificacao_email | recuperacao_senha"
+        enum finalidade "verificacao_email | recuperacao_senha | reversao_email"
         string token_hash UK "SHA-256; o token nunca é gravado"
         string email_alvo "endereço para o qual o link foi enviado"
         timestamp expira_em
