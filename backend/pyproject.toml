@@ -26,6 +26,7 @@ dev = [
     "pytest-cov>=6.0",
     "httpx>=0.28",
     "hypothesis>=6.115",
+    "factory-boy>=3.3",
     "ruff>=0.8",
     "mypy>=1.13",
 ]
@@ -66,6 +67,14 @@ max-complexity = 10
 python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["factory", "factory.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["tests.integracao.fabricas"]
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

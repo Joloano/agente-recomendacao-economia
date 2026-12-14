@@ -16,6 +16,9 @@ TABELAS = {
     "simulacao",
     "recomendacao",
     "feedback",
+    "token_conta",
+    "tentativa_acesso",
+    "token_revogado",
 }
 
 

@@ -1,8 +1,9 @@
 """Construtores e atalhos compartilhados pelos testes de integração."""
 
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeVar
 
+import factory
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -96,6 +97,76 @@ def _criar_usuario(sessao: Session, email: str, papel: Papel = Papel.CLIENTE) ->
     sessao.add(usuario)
     sessao.flush()
     return usuario
+
+
+_T = TypeVar("_T")
+
+
+def persistir(sessao: Session, instancia: _T) -> _T:
+    sessao.add(instancia)
+    sessao.flush()
+    return instancia
+
+
+class UsuarioFactory(factory.Factory):
+    class Meta:
+        model = Usuario
+
+    nome = factory.Sequence(lambda n: f"Pessoa {n}")
+    email = factory.Sequence(lambda n: f"usuario{n}@exemplo.com")
+    senha_hash = factory.LazyFunction(lambda: gerar_hash(SENHA))
+    papel = Papel.CLIENTE
+
+
+class CategoriaFactory(factory.Factory):
+    class Meta:
+        model = Categoria
+
+    nome = factory.Sequence(lambda n: f"Categoria {n}")
+    recurso = Recurso.ENERGIA
+    descricao_acao = "Reduzir o tempo de uso do equipamento."
+
+
+class ResidenciaFactory(factory.Factory):
+    class Meta:
+        model = Residencia
+
+    usuario = factory.SubFactory(UsuarioFactory)
+    nome = factory.Sequence(lambda n: f"Casa {n}")
+    numero_moradores = 3
+    meta_energia_kwh_dia = Decimal("8.5000")
+    meta_agua_litros_dia = Decimal("450.0000")
+    tarifa_energia_rs_kwh = Decimal("0.9300")
+    tarifa_agua_rs_m3 = Decimal("7.2000")
+
+
+class EquipamentoFactory(factory.Factory):
+    class Meta:
+        model = Equipamento
+
+    residencia = factory.SubFactory(ResidenciaFactory)
+    categoria = factory.SubFactory(CategoriaFactory)
+    nome = factory.Sequence(lambda n: f"Equipamento {n}")
+    recurso = Recurso.ENERGIA
+    potencia_kw = Decimal("0.1200")
+    horas_uso_diario = Decimal("5.0000")
+    consumo_diario_estimado = Decimal("0.6000")
+    reducao_uso = True
+    essencialidade = Essencialidade.NAO_ESSENCIAL
+    impacto_conforto_1a5 = 2
+    flexibilidade_1a5 = 4
+    esforco_1a5 = 1
+    economia_potencial = Decimal("0.2000")
+
+
+class SimulacaoFactory(factory.Factory):
+    class Meta:
+        model = Simulacao
+
+    residencia = factory.SubFactory(ResidenciaFactory)
+    recurso = RecursoSimulacao.ENERGIA
+    consumo_inicial_energia = Decimal("0.6000")
+    consumo_estimado_energia = Decimal("0.6000")
 
 
 def _auth(cliente: TestClient, email: str) -> dict[str, str]:
