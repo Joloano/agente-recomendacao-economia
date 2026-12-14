@@ -18,9 +18,9 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.drop_constraint("ck_token_conta_finalidade_token", "token_conta", type_="check")
+    op.drop_constraint("finalidade_token", "token_conta", type_="check")
     op.create_check_constraint(
-        "ck_token_conta_finalidade_token",
+        "finalidade_token",
         "token_conta",
         "finalidade IN ('verificacao_email', 'recuperacao_senha', 'reversao_email')",
     )
@@ -28,9 +28,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute(sa.text("DELETE FROM token_conta WHERE finalidade = 'reversao_email'"))
-    op.drop_constraint("ck_token_conta_finalidade_token", "token_conta", type_="check")
+    op.drop_constraint("finalidade_token", "token_conta", type_="check")
     op.create_check_constraint(
-        "ck_token_conta_finalidade_token",
+        "finalidade_token",
         "token_conta",
         "finalidade IN ('verificacao_email', 'recuperacao_senha')",
     )
