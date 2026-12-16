@@ -596,3 +596,32 @@ def test_erros_inesperados_de_integridade_sobem_e_stale_data_vira_404(
         servico._confirmar_feedback()
     with pytest.raises(NaoEncontrado):
         servico._confirmar_ou_404("Simulação não encontrado(a).")
+
+
+def test_explicabilidade_contribuicoes_e_equipamentos_nao_recomendados(
+    cliente: TestClient,
+    h_ana: dict[str, str],
+    h_bia: dict[str, str],
+    categorias: dict[str, Categoria],
+) -> None:
+    casa = _popular_casa(cliente, h_ana, categorias)
+    sim = cliente.post(_url_sim(casa["id"]), json={"recurso": "energia"}, headers=h_ana).json()
+    recs = cliente.get(f"/api/v1/simulacoes/{sim['id']}/recomendacoes", headers=h_ana).json()
+
+    assert recs
+    for rec in recs:
+        contribs = rec["contribuicoes"]
+        soma = sum(Decimal(v) for v in contribs.values())
+        assert abs(soma - Decimal(rec["utilidade"])) <= Decimal("0.01")
+        assert rec["explicacao"].startswith("Recomendado porque ")
+
+    nao_recs = cliente.get(f"/api/v1/simulacoes/{sim['id']}/nao-recomendados", headers=h_ana).json()
+    assert len(nao_recs) == 1
+    assert nao_recs[0]["equipamento_nome"] == "Geladeira"
+    assert nao_recs[0]["motivo"] == "o uso não pode ser reduzido"
+    assert nao_recs[0]["explicacao"] == "Não recomendado porque o uso não pode ser reduzido."
+
+    assert (
+        cliente.get(f"/api/v1/simulacoes/{sim['id']}/nao-recomendados", headers=h_bia).status_code
+        == 404
+    )

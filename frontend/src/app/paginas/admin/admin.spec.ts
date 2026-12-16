@@ -247,7 +247,14 @@ describe('AdminSimulacoes', () => {
         economia_diaria_rs: '0.50',
         economia_mensal_rs: '15.00',
         notas: { economia: '5', conforto: '5', flexibilidade: '5', baixo_esforco: '5' },
+        contribuicoes: {
+          economia: '1.25',
+          conforto: '1.25',
+          flexibilidade: '1.25',
+          baixo_esforco: '1.25',
+        },
         utilidade: '5.0',
+        explicacao: 'Recomendado porque oferece boa economia e causa pouco impacto no conforto.',
         feedback: {
           id: 'fb-1',
           usuario_id: 'u-1',

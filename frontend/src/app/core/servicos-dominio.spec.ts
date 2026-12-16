@@ -55,6 +55,9 @@ describe('Serviços HTTP de domínio', () => {
     const req = http.expectOne((r) => r.url === '/api/v1/simulacoes/sim-1/recomendacoes');
     expect(req.request.params.get('status')).toBe('pendente');
     req.flush([]);
+
+    svc.listarNaoRecomendados('sim-1').subscribe();
+    http.expectOne('/api/v1/simulacoes/sim-1/nao-recomendados').flush([]);
   });
 
   it('AdminService aplica filtros de usuários, categorias e simulações', () => {

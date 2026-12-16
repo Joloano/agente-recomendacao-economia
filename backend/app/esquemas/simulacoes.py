@@ -107,8 +107,19 @@ class RecomendacaoSaida(BaseModel):
     economia_diaria_rs: Decimal
     economia_mensal_rs: Decimal
     notas: NotasSaida
+    contribuicoes: NotasSaida
     utilidade: Decimal
+    explicacao: str
     feedback: FeedbackSaida | None
+
+
+class EquipamentoNaoRecomendadoSaida(BaseModel):
+    equipamento_id: uuid.UUID
+    equipamento_nome: str
+    categoria_nome: str
+    recurso: Recurso
+    motivo: str
+    explicacao: str
 
 
 class ResultadoFeedbackSaida(BaseModel):

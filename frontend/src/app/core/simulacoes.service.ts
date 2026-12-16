@@ -85,8 +85,19 @@ export interface Recomendacao {
   economia_diaria_rs: string;
   economia_mensal_rs: string;
   notas: NotasRecomendacao;
+  contribuicoes: NotasRecomendacao;
   utilidade: string;
+  explicacao: string;
   feedback: FeedbackRegistrado | null;
+}
+
+export interface EquipamentoNaoRecomendado {
+  equipamento_id: string;
+  equipamento_nome: string;
+  categoria_nome: string;
+  recurso: Recurso;
+  motivo: string;
+  explicacao: string;
 }
 
 export interface ResultadoFeedback {
@@ -123,6 +134,10 @@ export class SimulacoesService {
   ): Observable<Recomendacao[]> {
     const params: Record<string, string> = status ? { status } : {};
     return this.api.get<Recomendacao[]>(`simulacoes/${simulacaoId}/recomendacoes`, params);
+  }
+
+  listarNaoRecomendados(simulacaoId: string): Observable<EquipamentoNaoRecomendado[]> {
+    return this.api.get<EquipamentoNaoRecomendado[]>(`simulacoes/${simulacaoId}/nao-recomendados`);
   }
 
   responder(recomendacaoId: string, resposta: RespostaFeedback): Observable<ResultadoFeedback> {
