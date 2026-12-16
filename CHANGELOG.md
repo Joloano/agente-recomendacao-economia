@@ -11,6 +11,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Repositório reorganizado em monorepo: `backend/`, `frontend/`, `docs/` e `legado/` (agente de terminal original, agora executável de qualquer pasta).
 
 ### Adicionado
+- Explicabilidade nas recomendações (`#101`): cada item em `GET /api/v1/simulacoes/{id}/recomendacoes` inclui `contribuicoes` por critério (`peso × nota`) e texto em linguagem simples (`explicacao`), além da rota `GET /api/v1/simulacoes/{id}/nao-recomendados` com o motivo de inelegibilidade; a tela Angular exibe o texto explicativo, o gráfico de barras das contribuições e os equipamentos fora das recomendações.
 - Link de reversão de troca de e-mail válido por 7 dias (`POST /api/v1/auth/email/reverter` e tela `/reverter-email`): ao confirmar um novo e-mail, o endereço anterior recebe um link de uso único que restaura o e-mail original, derruba sessões abertas e define uma nova senha.
 - Documentação do roadmap público (`MVP`, `v1.1` e `v2.0`) no `README.md` e das regras de triagem e revisão quinzenal do quadro Kanban em `CONTRIBUTING.md`.
 - Registros de Decisão de Arquitetura (ADRs) em `docs/adr/`: modelo (`0000`), índice (`README.md`) e decisões `0002` a `0008` (FastAPI/SQLAlchemy, PostgreSQL, Angular, JWT/Argon2id, licença proprietária, estratégia por recurso e integrações Home Assistant/Alexa).
