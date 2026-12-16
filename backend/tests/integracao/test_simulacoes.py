@@ -601,7 +601,7 @@ def test_erros_inesperados_de_integridade_sobem_e_stale_data_vira_404(
 def test_explicabilidade_contribuicoes_e_equipamentos_nao_recomendados(
     cliente: TestClient,
     h_ana: dict[str, str],
-    h_bruno: dict[str, str],
+    h_bia: dict[str, str],
     categorias: dict[str, Categoria],
 ) -> None:
     casa = _popular_casa(cliente, h_ana, categorias)
@@ -622,6 +622,6 @@ def test_explicabilidade_contribuicoes_e_equipamentos_nao_recomendados(
     assert nao_recs[0]["explicacao"] == "Não recomendado porque o uso não pode ser reduzido."
 
     assert (
-        cliente.get(f"/api/v1/simulacoes/{sim['id']}/nao-recomendados", headers=h_bruno).status_code
+        cliente.get(f"/api/v1/simulacoes/{sim['id']}/nao-recomendados", headers=h_bia).status_code
         == 404
     )
