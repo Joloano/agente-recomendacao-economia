@@ -89,7 +89,14 @@ const REC_ENERGIA: Recomendacao = {
   economia_diaria_rs: '0.50',
   economia_mensal_rs: '15.00',
   notas: { economia: '5.0', conforto: '4.0', flexibilidade: '3.0', baixo_esforco: '4.0' },
+  contribuicoes: {
+    economia: '2.7500',
+    conforto: '0.6000',
+    flexibilidade: '0.6000',
+    baixo_esforco: '0.4000',
+  },
   utilidade: '4.3500',
+  explicacao: 'Recomendado porque você prioriza economia e causa pouco impacto no conforto.',
   feedback: null,
 };
 
@@ -112,7 +119,14 @@ const REC_AGUA: Recomendacao = {
   economia_diaria_rs: '0.50',
   economia_mensal_rs: '15.00',
   notas: { economia: '5.0', conforto: '5.0', flexibilidade: '5.0', baixo_esforco: '5.0' },
+  contribuicoes: {
+    economia: '2.0000',
+    conforto: '0.8000',
+    flexibilidade: '0.8000',
+    baixo_esforco: '0.6000',
+  },
   utilidade: '4.2000',
+  explicacao: 'Recomendado porque oferece boa economia e causa pouco impacto no conforto.',
   feedback: null,
 };
 
@@ -150,6 +164,16 @@ function montar(historicoInicial: Simulacao[] = [SIMULACAO_ATIVA]) {
     http
       .expectOne(`/api/v1/simulacoes/${historicoInicial[0].id}/recomendacoes`)
       .flush([REC_ENERGIA, REC_AGUA]);
+    http.expectOne(`/api/v1/simulacoes/${historicoInicial[0].id}/nao-recomendados`).flush([
+      {
+        equipamento_id: 'eq-geladeira',
+        equipamento_nome: 'Geladeira',
+        categoria_nome: 'cozinha',
+        recurso: 'energia',
+        motivo: 'é um equipamento essencial',
+        explicacao: 'Não recomendado porque é um equipamento essencial.',
+      },
+    ]);
   }
   fixture.detectChanges();
 
@@ -188,14 +212,19 @@ describe('Recomendacoes', () => {
     expect(post.request.body).toEqual({ recurso: 'energia' });
     post.flush({ ...SIMULACAO_ATIVA, recurso: 'energia', resumo_agua: null });
     http.expectOne('/api/v1/simulacoes/sim-1/recomendacoes').flush([REC_ENERGIA]);
+    http.expectOne('/api/v1/simulacoes/sim-1/nao-recomendados').flush([]);
 
     expect(texto(fixture)).toContain('Lavadora');
     expect(texto(fixture)).toContain('Acumular roupas');
+    expect(texto(fixture)).toContain('você prioriza economia');
   });
 
   it('aceita e rejeita recomendações atualizando o estado sem recarregar e encerra', () => {
     const { fixture, http } = montar();
     expect(fixture.componentInstance.pendentes().length).toBe(2);
+    expect(texto(fixture)).toContain('Geladeira');
+    expect(texto(fixture)).toContain('Não recomendado porque é um equipamento essencial.');
+    expect(fixture.componentInstance.barrasContribuicao(REC_ENERGIA)[0].percentual).toBe(63);
 
     const simAposAceite: Simulacao = {
       ...SIMULACAO_ATIVA,

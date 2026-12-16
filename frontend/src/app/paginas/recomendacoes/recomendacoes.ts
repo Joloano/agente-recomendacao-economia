@@ -13,6 +13,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ErroApi } from '../../core/api.service';
 import { Residencia, ResidenciasService } from '../../core/residencias.service';
 import {
+  EquipamentoNaoRecomendado,
   Recomendacao,
   RecursoSimulacao,
   RespostaFeedback,
@@ -81,6 +82,7 @@ export class Recomendacoes implements OnInit {
   readonly historico = signal<Simulacao[]>([]);
   readonly simulacaoAtual = signal<Simulacao | null>(null);
   readonly recomendacoes = signal<Recomendacao[]>([]);
+  readonly naoRecomendados = signal<EquipamentoNaoRecomendado[]>([]);
   readonly retorno = signal<Retorno | null>(null);
 
   readonly temAtiva = computed(() => this.historico().some((s) => s.status === 'ativa'));
@@ -112,6 +114,7 @@ export class Recomendacoes implements OnInit {
     this.residenciaId.set(id);
     this.simulacaoAtual.set(null);
     this.recomendacoes.set([]);
+    this.naoRecomendados.set([]);
     this.retorno.set(null);
     if (!id) {
       this.historico.set([]);
@@ -162,6 +165,14 @@ export class Recomendacoes implements OnInit {
       },
       error: (erro: ErroApi) => {
         this.retorno.set({ tipo: 'erro', texto: erro.message });
+      },
+    });
+    this.simulacoesSvc.listarNaoRecomendados(sim.id).subscribe({
+      next: (itens) => {
+        this.naoRecomendados.set(itens);
+      },
+      error: () => {
+        this.naoRecomendados.set([]);
       },
     });
   }
@@ -225,5 +236,21 @@ export class Recomendacoes implements OnInit {
     if (recurso === 'energia') return 'Energia';
     if (recurso === 'agua') return 'Água';
     return 'Energia e água';
+  }
+
+  barrasContribuicao(rec: Recomendacao): { rotulo: string; valor: number; percentual: number }[] {
+    const utilidade = Number(rec.utilidade);
+    const criterios: [string, string][] = [
+      ['Economia', rec.contribuicoes.economia],
+      ['Conforto', rec.contribuicoes.conforto],
+      ['Flexibilidade', rec.contribuicoes.flexibilidade],
+      ['Baixo esforço', rec.contribuicoes.baixo_esforco],
+    ];
+    return criterios.map(([rotulo, bruto]) => {
+      const valor = Number(bruto);
+      const percentual =
+        utilidade > 0 ? Math.min(100, Math.max(0, Math.round((valor / utilidade) * 100))) : 0;
+      return { rotulo, valor, percentual };
+    });
   }
 }

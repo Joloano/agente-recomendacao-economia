@@ -171,6 +171,29 @@
                   {{ rec.economia_mensal_rs | number: '1.2-2' }}/mês)
                 </p>
                 <p class="acao-rec"><strong>O que fazer:</strong> {{ rec.acao }}</p>
+                <p class="explicacao-rec" data-testid="explicacao-rec">{{ rec.explicacao }}</p>
+                <div
+                  class="grafico-contribuicoes"
+                  aria-label="Contribuição de cada critério na utilidade"
+                >
+                  @for (barra of barrasContribuicao(rec); track barra.rotulo) {
+                    <div class="linha-barra">
+                      <span class="rotulo-barra">{{ barra.rotulo }}</span>
+                      <div class="trilha-barra">
+                        <div
+                          class="preenchimento-barra"
+                          role="progressbar"
+                          [attr.aria-label]="barra.rotulo"
+                          aria-valuemin="0"
+                          aria-valuemax="100"
+                          [attr.aria-valuenow]="barra.percentual"
+                          [style.width.%]="barra.percentual"
+                        ></div>
+                      </div>
+                      <span class="valor-barra">{{ barra.valor | number: '1.2-2' }}</span>
+                    </div>
+                  }
+                </div>
                 <p class="notas-rec">
                   Notas (1–5): Economia {{ rec.notas.economia | number: '1.1-1' }} · Conforto
                   {{ rec.notas.conforto | number: '1.0-0' }} · Flexibilidade
@@ -214,6 +237,23 @@
           cadastrados na residência.
         </p>
       </mat-card>
+    }
+
+    @if (naoRecomendados().length > 0) {
+      <section class="secao" data-testid="secao-nao-recomendados">
+        <h2>Equipamentos fora das recomendações</h2>
+        <div class="lista-nao-recomendados">
+          @for (item of naoRecomendados(); track item.equipamento_id) {
+            <mat-card appearance="outlined" class="item-nao-recomendado">
+              <strong>{{ item.equipamento_nome }}</strong>
+              <span class="sub-nao-rec">
+                {{ item.recurso === 'energia' ? 'Energia' : 'Água' }} · {{ item.categoria_nome }}
+              </span>
+              <p class="motivo-nao-rec">{{ item.explicacao }}</p>
+            </mat-card>
+          }
+        </div>
+      </section>
     }
 
     @if (respondidas().length > 0) {
