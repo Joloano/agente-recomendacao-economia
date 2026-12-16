@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, status
 from app.api.dependencias import SessaoDep, UsuarioDep
 from app.esquemas.paginacao import Pagina, ParametrosPagina, parametros_pagina
 from app.esquemas.simulacoes import (
+    EquipamentoNaoRecomendadoSaida,
     FeedbackEntrada,
     RecomendacaoSaida,
     ResultadoFeedbackSaida,
@@ -86,6 +87,18 @@ def listar_recomendacoes(
     ] = None,
 ) -> list[RecomendacaoSaida]:
     return ServicoSimulacoes(sessao).listar_recomendacoes(usuario, simulacao_id, status_filtro)
+
+
+@simulacoes.get(
+    "/{simulacao_id}/nao-recomendados",
+    response_model=list[EquipamentoNaoRecomendadoSaida],
+    summary="Equipamentos ativos da residência fora das recomendações, com o motivo",
+    responses=RESPOSTAS_BASE,
+)
+def listar_nao_recomendados(
+    simulacao_id: uuid.UUID, usuario: UsuarioDep, sessao: SessaoDep
+) -> list[EquipamentoNaoRecomendadoSaida]:
+    return ServicoSimulacoes(sessao).listar_nao_recomendados(usuario, simulacao_id)
 
 
 @simulacoes.post(

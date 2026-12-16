@@ -25,6 +25,7 @@ from app.agente.estrategias import (
     EstrategiaRecurso,
     FabricaEstrategia,
 )
+from app.agente.explicabilidade import gerar_explicacao
 from app.agente.simulacao import (
     EstadoSimulacao,
     RecomendacaoJaRespondida,
@@ -53,5 +54,6 @@ __all__ = [
     "RegistroFeedback",
     "Resposta",
     "consumo_diario_estimado",
+    "gerar_explicacao",
     "valor_economia_rs",
 ]

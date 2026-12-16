@@ -22,6 +22,8 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.agente import (
     AgenteRecomendador,
+    CalculadoraUtilidade,
+    Criterio,
     EstadoSimulacao,
     Notas,
     Oportunidade,
@@ -29,6 +31,7 @@ from app.agente import (
     RecomendacaoJaRespondida,
     Recurso,
     Resposta,
+    gerar_explicacao,
     valor_economia_rs,
 )
 from app.agente.consumo import CASAS_CONSUMO, CASAS_DINHEIRO
@@ -37,6 +40,7 @@ from app.core.erros import Conflito, NaoEncontrado
 from app.esquemas.paginacao import ParametrosPagina
 from app.esquemas.simulacoes import (
     ContagemRecomendacoesSaida,
+    EquipamentoNaoRecomendadoSaida,
     FeedbackEntrada,
     FeedbackSaida,
     NotasSaida,
@@ -230,6 +234,30 @@ def montar_recomendacao_saida(rec: Recomendacao, residencia: Residencia) -> Reco
     economia_dia = equipamento.economia_potencial
     economia_dia_rs = valor_economia_rs(recurso, economia_dia, tarifa)
     economia_mes_rs = valor_economia_rs(recurso, economia_dia * DIAS_POR_MES, tarifa)
+    notas = NotasSaida(
+        economia=rec.nota_economia,
+        conforto=rec.nota_conforto,
+        flexibilidade=rec.nota_flexibilidade,
+        baixo_esforco=rec.nota_baixo_esforco,
+    )
+    notas_dominio = Notas(
+        economia=rec.nota_economia,
+        conforto=rec.nota_conforto,
+        flexibilidade=rec.nota_flexibilidade,
+        baixo_esforco=rec.nota_baixo_esforco,
+    )
+    pesos = _pesos_da_residencia(residencia.preferencia)
+    contribs = dict(CalculadoraUtilidade().contribuicoes(notas_dominio, pesos))
+    contribuicoes = NotasSaida(
+        economia=contribs[Criterio.ECONOMIA].quantize(CASAS_CONSUMO, rounding=ROUND_HALF_UP),
+        conforto=contribs[Criterio.CONFORTO].quantize(CASAS_CONSUMO, rounding=ROUND_HALF_UP),
+        flexibilidade=contribs[Criterio.FLEXIBILIDADE].quantize(
+            CASAS_CONSUMO, rounding=ROUND_HALF_UP
+        ),
+        baixo_esforco=contribs[Criterio.BAIXO_ESFORCO].quantize(
+            CASAS_CONSUMO, rounding=ROUND_HALF_UP
+        ),
+    )
     return RecomendacaoSaida(
         id=rec.id,
         simulacao_id=rec.simulacao_id or rec.simulacao.id,
@@ -248,13 +276,10 @@ def montar_recomendacao_saida(rec: Recomendacao, residencia: Residencia) -> Reco
         economia_diaria=economia_dia,
         economia_diaria_rs=economia_dia_rs,
         economia_mensal_rs=economia_mes_rs,
-        notas=NotasSaida(
-            economia=rec.nota_economia,
-            conforto=rec.nota_conforto,
-            flexibilidade=rec.nota_flexibilidade,
-            baixo_esforco=rec.nota_baixo_esforco,
-        ),
+        notas=notas,
+        contribuicoes=contribuicoes,
         utilidade=rec.utilidade,
+        explicacao=gerar_explicacao(notas_dominio, pesos),
         feedback=FeedbackSaida.model_validate(rec.feedback) if rec.feedback else None,
     )
 
@@ -372,6 +397,33 @@ class ServicoSimulacoes:
             r for r in simulacao.recomendacoes if status_filtro is None or r.status is status_filtro
         ]
         return [montar_recomendacao_saida(r, simulacao.residencia) for r in itens]
+
+    def listar_nao_recomendados(
+        self, solicitante: Usuario, simulacao_id: uuid.UUID
+    ) -> list[EquipamentoNaoRecomendadoSaida]:
+        simulacao = self._obter_autorizada(solicitante, simulacao_id)
+        recursos = _RECURSOS_DO_MODO[simulacao.recurso]
+        recomendados = {r.equipamento_id for r in simulacao.recomendacoes}
+        equipamentos = self._equipamentos_ativos(simulacao.residencia_id, recursos)
+        agente = AgenteRecomendador(recursos)
+        saida: list[EquipamentoNaoRecomendadoSaida] = []
+        for ordem, eq in enumerate(equipamentos):
+            if eq.id in recomendados:
+                continue
+            motivo = agente.explicar_inelegibilidade(_para_oportunidade(eq, ordem))
+            if motivo is None:
+                continue
+            saida.append(
+                EquipamentoNaoRecomendadoSaida(
+                    equipamento_id=eq.id,
+                    equipamento_nome=eq.nome,
+                    categoria_nome=eq.categoria.nome,
+                    recurso=eq.recurso,
+                    motivo=motivo,
+                    explicacao=f"Não recomendado porque {motivo}.",
+                )
+            )
+        return saida
 
     def registrar_feedback(
         self, solicitante: Usuario, recomendacao_id: uuid.UUID, dados: FeedbackEntrada
